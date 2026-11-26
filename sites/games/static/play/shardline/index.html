@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shardline · Tyneside Games</title>
+  <meta name="description" content="Pick a road and hold it — a Tyneside Games hobby project.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect fill='%23000000' width='32' height='32'/%3E%3Cpath fill='%2339ff14' d='M16 4 L26 26 H6 Z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+  <div class="back-bar">
+    <a href="https://tyneside.games/">← Tyneside Games</a>
+    <span class="brand-mark">Shardline · hobby shelf</span>
+  </div>
+  <div id="shell">
+    <div id="stage">
+      <canvas id="board" width="960" height="640" aria-label="Shardline battlefield"></canvas>
+      <div id="place-card" hidden>
+        <p class="place-kicker">Placing</p>
+        <h2 id="place-name"></h2>
+        <p id="place-blurb"></p>
+        <p class="place-facts" id="place-facts"></p>
+      </div>
+    </div>
+    <aside>
+      <div class="brand">
+        <h1>Shardline</h1>
+        <p class="wave-label">Wave <span id="wave">—</span></p>
+      </div>
+      <p class="road-label" id="road-name">Kiln Road</p>
+      <div class="stats">
+        <div class="stat" id="lives-stat"><span>Lives</span><strong id="lives">50</strong></div>
+        <div class="stat"><span>Gold</span><strong id="gold">650</strong></div>
+      </div>
+      <button type="button" class="send" id="send"><strong>Send wave 1</strong><small>Build first.</small></button>
+      <div class="row">
+        <button type="button" id="speed">Speed 1×</button>
+        <button type="button" id="pause">Pause</button>
+        <button type="button" id="mute">Sound on</button>
+      </div>
+      <p class="hint" id="hint"></p>
+      <div class="roster" id="roster"></div>
+      <div class="shop" id="shop"></div>
+      <div class="inspect" id="inspect" hidden></div>
+      <p class="keys">1–4 pick a tower. Click open ground to build. Space sends the round. X is speed. Esc cancels.</p>
+    </aside>
+  </div>
+  <div id="live" class="sr" aria-live="polite"></div>
+  <div id="overlay">
+    <div class="card">
+      <h2 id="card-title">Shardline</h2>
+      <p class="lede" id="card-lede">Pick a road. Shatter what walks it.</p>
+      <div class="roads" id="roads"></div>
+      <ul id="card-list">
+        <li>Build off the road. Quills mow a file, and shatter on Plate.</li>
+        <li>Kilns crack Plate and packs. They cannot see Glimmer.</li>
+        <li>Prisms see Glimmer. One path each: you cannot buy both.</li>
+        <li>Briars throw a green tangle. Anything inside walks slower, and the thorns prick it.</li>
+        <li>Build and upgrade, then send. Once the wave is walking, the road runs itself.</li>
+      </ul>
+      <button type="button" class="play" id="play" hidden>Walk it again</button>
+      <button type="button" class="play play-quiet" id="restart" hidden>Start over</button>
+      <button type="button" class="play play-quiet" id="choose" hidden>Choose a road</button>
+      <p class="fine" id="best"></p>
+      <a class="shelf-link" href="https://tyneside.games/">Back to shelf</a>
+    </div>
+  </div>
+  <script src="js/content.js"></script>
+  <script src="js/geom.js"></script>
+  <script src="js/sim.js"></script>
+  <script src="js/draw.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

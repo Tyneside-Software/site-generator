@@ -94,3 +94,11 @@
   description: Endless wave mode. Hold Space/W/↑/mouse to climb, release to dive. Pick a difficulty.
   status: playable
   emoji: "〰️"
+
+- id: shardline
+  title: Shardline
+  slug: shardline
+  path: play/shardline/index.html
+  description: Pick a road and hold it. Four towers, twenty waves, four maps.
+  status: playable
+  emoji: "🔺"

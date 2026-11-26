@@ -1,0 +1,657 @@
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function strokePath(ctx, path) {
+  ctx.beginPath();
+  const first = path.waypoints[0];
+  ctx.moveTo(first[0], first[1]);
+  for (let i = 1; i < path.waypoints.length; i++) ctx.lineTo(path.waypoints[i][0], path.waypoints[i][1]);
+}
+
+function drawGround(ctx) {
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, FIELD.w, FIELD.h);
+  ctx.strokeStyle = "rgba(57, 255, 20, 0.07)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let x = FIELD.cell; x < FIELD.w; x += FIELD.cell) {
+    ctx.moveTo(x + 0.5, 0);
+    ctx.lineTo(x + 0.5, FIELD.h);
+  }
+  for (let y = FIELD.cell; y < FIELD.h; y += FIELD.cell) {
+    ctx.moveTo(0, y + 0.5);
+    ctx.lineTo(FIELD.w, y + 0.5);
+  }
+  ctx.stroke();
+  for (let i = 0; i < 70; i++) {
+    ctx.fillStyle = "rgba(57, 255, 20, " + (0.12 + hash(i, 13) * 0.35) + ")";
+    ctx.fillRect(hash(i, 11) * FIELD.w, hash(i, 12) * FIELD.h, 2, 2);
+  }
+}
+
+function drawPond(ctx, pond) {
+  ctx.save();
+  ctx.translate(pond.x, pond.y);
+  ctx.scale(1, pond.ry / pond.rx);
+  const g = ctx.createRadialGradient(-12, -14, 8, 0, 0, pond.rx);
+  g.addColorStop(0, "#083848");
+  g.addColorStop(0.55, "#031018");
+  g.addColorStop(1, "#000");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(0, 0, pond.rx, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  ctx.translate(pond.x, pond.y);
+  ctx.strokeStyle = "rgba(92, 225, 255, 0.55)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.ellipse(-16, -8, 28, 10, -0.4, 0.2, 2.4);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(18, 10, 22, 8, 0.3, 0.4, 2.6);
+  ctx.stroke();
+  ctx.fillStyle = "#0a3a28";
+  ctx.beginPath();
+  ctx.ellipse(-30, 8, 11, 5, -0.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawStones(ctx, spot) {
+  const rocks = [
+    [-16, 6, 16],
+    [8, -4, 13],
+    [2, 12, 9],
+  ];
+  for (const rock of rocks) {
+    ctx.fillStyle = "#07080c";
+    ctx.strokeStyle = "#7a9a7a";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(spot.x + rock[0], spot.y + rock[1], rock[2], rock[2] * 0.72, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+}
+
+function drawShrine(ctx, spot) {
+  ctx.strokeStyle = "rgba(57, 255, 20, 0.35)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(spot.x, spot.y + 16, 26, 8, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = "#031208";
+  ctx.strokeStyle = "#39ff14";
+  roundRect(ctx, spot.x - 16, spot.y - 6, 12, 24, 2);
+  ctx.fill();
+  ctx.stroke();
+  roundRect(ctx, spot.x + 4, spot.y - 10, 12, 28, 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(spot.x, spot.y - 6, 16, Math.PI, 0);
+  ctx.stroke();
+  ctx.fillStyle = "#ff9f1c";
+  ctx.beginPath();
+  ctx.arc(spot.x, spot.y + 2, 3, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawRoad(ctx, game) {
+  const ink = FIELD.pathClear * 2;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "rgba(57, 255, 20, 0.45)";
+  ctx.lineWidth = ink;
+  strokePath(ctx, game.path);
+  ctx.stroke();
+  ctx.strokeStyle = "#050805";
+  ctx.lineWidth = Math.max(8, ink - 10);
+  strokePath(ctx, game.path);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(57, 255, 20, 0.28)";
+  ctx.lineWidth = 2;
+  ctx.setLineDash([12, 16]);
+  strokePath(ctx, game.path);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  let gateAt = game.path.length;
+  for (let d = game.path.length; d >= 0; d -= 6) {
+    const probe = pointAt(game.path, d);
+    if (probe.x >= 36 && probe.x <= FIELD.w - 36 && probe.y >= 36 && probe.y <= FIELD.h - 36) {
+      gateAt = d;
+      break;
+    }
+  }
+  const end = pointAt(game.path, gateAt);
+  const back = pointAt(game.path, Math.max(0, gateAt - 28));
+  const px = -end.dy;
+  const py = end.dx;
+  ctx.strokeStyle = "#39ff14";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(back.x + px * 30, back.y + py * 30);
+  ctx.lineTo(back.x - px * 30, back.y - py * 30);
+  ctx.stroke();
+  ctx.strokeStyle = "#ff4d6d";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(end.x - end.dx * 14 + px * 18, end.y - end.dy * 14 + py * 18);
+  ctx.lineTo(end.x - end.dx * 14 - px * 18, end.y - end.dy * 14 - py * 18);
+  ctx.stroke();
+
+  const start = pointAt(game.path, Math.min(48, game.path.length * 0.08));
+  ctx.fillStyle = "#39ff14";
+  ctx.font = "12px 'Courier New', Courier, monospace";
+  const label = (game.roadName || "Road").toUpperCase();
+  const lx = Math.max(8, Math.min(FIELD.w - ctx.measureText(label).width - 8, start.x + 12));
+  const ly = Math.max(16, Math.min(FIELD.h - 8, start.y - 32));
+  ctx.fillText(label, lx, ly);
+}
+
+function drawRange(ctx, x, y, range, ok) {
+  ctx.beginPath();
+  ctx.arc(x, y, range, 0, Math.PI * 2);
+  ctx.fillStyle = ok ? "rgba(57, 255, 20, 0.08)" : "rgba(255, 77, 109, 0.1)";
+  ctx.fill();
+  ctx.strokeStyle = ok ? "#39ff14" : "#ff4d6d";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+}
+
+function drawQuill(ctx, tower, stats) {
+  ctx.fillStyle = "#39ff14";
+  roundRect(ctx, tower.x - 4, tower.y - 16, 8, 26, 2);
+  ctx.fill();
+  ctx.fillStyle = "#b8ffb8";
+  ctx.beginPath();
+  ctx.moveTo(tower.x, tower.y - 28);
+  ctx.lineTo(tower.x + 7, tower.y - 8);
+  ctx.lineTo(tower.x, tower.y - 12);
+  ctx.lineTo(tower.x - 7, tower.y - 8);
+  ctx.closePath();
+  ctx.fill();
+  if (stats.bolts > 1) {
+    ctx.fillStyle = "#7a9a7a";
+    ctx.beginPath();
+    ctx.moveTo(tower.x + 8, tower.y - 24);
+    ctx.lineTo(tower.x + 14, tower.y - 8);
+    ctx.lineTo(tower.x + 6, tower.y - 10);
+    ctx.closePath();
+    ctx.fill();
+  }
+  if (stats.pierce > 2) {
+    ctx.strokeStyle = "#ffe14a";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(tower.x, tower.y - 28);
+    ctx.lineTo(tower.x, tower.y - 36);
+    ctx.stroke();
+  }
+}
+
+function drawKiln(ctx, tower, stats, now) {
+  ctx.fillStyle = "#3a2208";
+  ctx.strokeStyle = "#ff9f1c";
+  ctx.lineWidth = 2;
+  roundRect(ctx, tower.x - 14, tower.y - 8, 28, 18, 4);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#ff9f1c";
+  ctx.beginPath();
+  ctx.arc(tower.x, tower.y - 6, 12, Math.PI, 0);
+  ctx.fill();
+  ctx.fillStyle = "#1a1008";
+  roundRect(ctx, tower.x + 6, tower.y - 22, 6, 14, 1);
+  ctx.fill();
+  const hot = now - tower.fired < 0.18;
+  ctx.fillStyle = hot ? "#ffe14a" : "#ff6a00";
+  ctx.beginPath();
+  ctx.ellipse(tower.x - 2, tower.y, 6, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (stats.splash > 70) {
+    ctx.strokeStyle = "rgba(255, 225, 74, 0.85)";
+    ctx.stroke();
+  }
+}
+
+function drawPrism(ctx, tower, stats, now) {
+  const spin = now * 0.8;
+  ctx.save();
+  ctx.translate(tower.x, tower.y - 4);
+  ctx.rotate(Math.sin(spin) * 0.15);
+  ctx.fillStyle = "#101018";
+  ctx.beginPath();
+  ctx.moveTo(-12, 12);
+  ctx.lineTo(12, 12);
+  ctx.lineTo(8, 4);
+  ctx.lineTo(-8, 4);
+  ctx.closePath();
+  ctx.fill();
+  const g = ctx.createLinearGradient(-10, -18, 10, 14);
+  g.addColorStop(0, "#f4fff8");
+  g.addColorStop(0.45, "#c084fc");
+  g.addColorStop(1, "#5ce1ff");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(0, -20);
+  ctx.lineTo(11, 8);
+  ctx.lineTo(-11, 8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  if (stats.reveal) {
+    ctx.strokeStyle = "rgba(192, 132, 252, 0.95)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(tower.x, tower.y - 6, 18 + Math.sin(now * 3) * 1.5, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+}
+
+function drawBriarField(ctx, x, y, range, now, hot, bad) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, range, 0, Math.PI * 2);
+  ctx.fillStyle = bad ? "rgba(255, 77, 109, 0.07)" : hot ? "rgba(57, 255, 20, 0.07)" : "rgba(57, 255, 20, 0.03)";
+  ctx.fill();
+  ctx.lineWidth = 1.25;
+  ctx.setLineDash([10, 12]);
+  ctx.lineDashOffset = -now * 16;
+  ctx.strokeStyle = bad ? "rgba(255, 77, 109, 0.65)" : hot ? "rgba(184, 255, 184, 0.45)" : "rgba(57, 255, 20, 0.28)";
+  ctx.stroke();
+  ctx.setLineDash([]);
+  if (!bad) {
+    ctx.strokeStyle = "rgba(57, 255, 20, 0.18)";
+    ctx.lineWidth = 1;
+    ctx.lineCap = "round";
+    for (let i = 0; i < 3; i++) {
+      const a = now * 0.3 + (i * Math.PI * 2) / 3;
+      const reach = range * 0.58;
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(a) * range * 0.16, y + Math.sin(a) * range * 0.16);
+      ctx.quadraticCurveTo(
+        x + Math.cos(a + 0.45) * reach * 0.55,
+        y + Math.sin(a + 0.45) * reach * 0.55,
+        x + Math.cos(a) * reach,
+        y + Math.sin(a) * reach
+      );
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+function drawBriarLashes(ctx, game) {
+  for (const tower of game.towers) {
+    if (tower.kind !== "briar") continue;
+    const age = game.time - tower.fired;
+    if (age < 0 || age >= 0.24) continue;
+    const stats = statsFor(tower);
+    const alpha = 1 - age / 0.24;
+    for (const enemy of game.enemies) {
+      if (!enemy.alive) continue;
+      if (Math.hypot(enemy.x - tower.x, enemy.y - tower.y) > stats.range + enemy.radius * 0.25) continue;
+      ctx.strokeStyle = "rgba(184, 255, 184, " + (alpha * 0.45) + ")";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(tower.x, tower.y);
+      ctx.lineTo(enemy.x, enemy.y);
+      ctx.stroke();
+    }
+  }
+}
+
+function drawSnare(ctx, enemy, x, y, now) {
+  const rooted = now < enemy.rootUntil;
+  const slowed = now < enemy.slowUntil;
+  if (!rooted && !slowed) return;
+  ctx.save();
+  ctx.strokeStyle = rooted ? "rgba(255, 225, 74, 0.8)" : "rgba(57, 255, 20, 0.45)";
+  ctx.lineWidth = rooted ? 2 : 1.25;
+  ctx.beginPath();
+  ctx.arc(x, y, enemy.radius + 4, 0, Math.PI * 2);
+  ctx.stroke();
+  if (rooted) {
+    ctx.beginPath();
+    ctx.moveTo(x - 4, y - enemy.radius - 12);
+    ctx.lineTo(x - 4, y + enemy.radius);
+    ctx.moveTo(x + 5, y - enemy.radius - 8);
+    ctx.lineTo(x + 5, y + enemy.radius - 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawBriarTethers(ctx, game) {
+  ctx.save();
+  ctx.lineCap = "round";
+  for (const enemy of game.enemies) {
+    if (!enemy.alive || game.time >= enemy.slowUntil) continue;
+    let best = null;
+    let bestD = Infinity;
+    for (const tower of game.towers) {
+      if (tower.kind !== "briar") continue;
+      const reach = statsFor(tower).range + enemy.radius;
+      const d = Math.hypot(enemy.x - tower.x, enemy.y - tower.y);
+      if (d <= reach && d < bestD) {
+        best = tower;
+        bestD = d;
+      }
+    }
+    if (!best) continue;
+    ctx.strokeStyle = game.time < enemy.rootUntil ? "rgba(255, 225, 74, 0.45)" : "rgba(184, 255, 184, 0.28)";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([5, 5]);
+    ctx.lineDashOffset = -game.time * 28;
+    ctx.beginPath();
+    ctx.moveTo(best.x, best.y);
+    ctx.lineTo(enemy.x, enemy.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  ctx.restore();
+}
+
+function drawBriar(ctx, tower, stats, now) {
+  const sway = Math.sin((now || 0) * 3 + tower.id) * 0.12;
+  ctx.save();
+  ctx.translate(tower.x, tower.y);
+  ctx.rotate(sway);
+  ctx.strokeStyle = stats.damageType === "blast" ? "#ffe14a" : "#b8ffb8";
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = "round";
+  for (let i = 0; i < 7; i++) {
+    const a = hash(tower.id, i) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(Math.cos(a) * 8, Math.sin(a) * 6, Math.cos(a) * 15, Math.sin(a) * 13);
+    ctx.stroke();
+  }
+  ctx.fillStyle = "#39ff14";
+  ctx.beginPath();
+  ctx.arc(0, 0, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#000";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawTower(ctx, game, tower) {
+  const stats = statsFor(tower);
+  ctx.fillStyle = "rgba(0,0,0,0.22)";
+  ctx.beginPath();
+  ctx.ellipse(tower.x, tower.y + 12, 14, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (tower.kind === "quill") drawQuill(ctx, tower, stats);
+  else if (tower.kind === "kiln") drawKiln(ctx, tower, stats, game.time);
+  else if (tower.kind === "prism") drawPrism(ctx, tower, stats, game.time);
+  else drawBriar(ctx, tower, stats, game.time);
+
+  const rank = tower.rankA + tower.rankB;
+  for (let i = 0; i < rank; i++) {
+    ctx.fillStyle = "#39ff14";
+    ctx.fillRect(tower.x - 8 + i * 7, tower.y + 16, 5, 3);
+  }
+  if (game.selected === tower.id) {
+    ctx.strokeStyle = "#39ff14";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(tower.x - 18, tower.y - 36, 36, 56);
+  }
+}
+
+function coreColor(enemy) {
+  if (!enemy.childTypes.length) return "#ffffff";
+  return ENEMIES[enemy.childTypes[0]].color;
+}
+
+function drawEnemy(ctx, game, enemy) {
+  const bob = enemy.type === "monolith" ? 0 : Math.sin(game.time * 5 + enemy.id) * 1.2;
+  const x = enemy.x;
+  const y = enemy.y + bob;
+  const revealed = enemy.revealedUntil > game.time;
+  ctx.save();
+  if (enemy.camo && !revealed) ctx.globalAlpha = 0.45;
+  ctx.fillStyle = "rgba(0,0,0,0.2)";
+  ctx.beginPath();
+  ctx.ellipse(x, y + enemy.radius * 0.75, enemy.radius * 0.8, enemy.radius * 0.3, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (enemy.type === "plate") {
+    ctx.fillStyle = "#9aa4ae";
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (Math.PI * 2 * i) / 8 - Math.PI / 8;
+      const px = x + Math.cos(a) * (enemy.radius + 2);
+      const py = y + Math.sin(a) * (enemy.radius + 2);
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  } else if (enemy.type === "geode") {
+    ctx.fillStyle = enemy.color;
+    ctx.beginPath();
+    for (let i = 0; i < 7; i++) {
+      const a = (Math.PI * 2 * i) / 7 - Math.PI / 2;
+      const rad = enemy.radius + (i % 2 === 0 ? 2 : -1);
+      const px = x + Math.cos(a) * rad;
+      const py = y + Math.sin(a) * rad;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+  } else if (enemy.type === "monolith") {
+    const g = ctx.createLinearGradient(x, y - 30, x, y + 24);
+    g.addColorStop(0, "#f4e9ff");
+    g.addColorStop(0.45, enemy.color);
+    g.addColorStop(1, "#1a1030");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(x, y - 32);
+    ctx.lineTo(x + 20, y + 8);
+    ctx.lineTo(x + 10, y + 22);
+    ctx.lineTo(x - 12, y + 20);
+    ctx.lineTo(x - 22, y + 4);
+    ctx.closePath();
+    ctx.fill();
+  } else {
+    ctx.fillStyle = enemy.color;
+    ctx.beginPath();
+    ctx.arc(x, y, enemy.radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  if (enemy.type !== "monolith") {
+    ctx.fillStyle = coreColor(enemy);
+    ctx.beginPath();
+    ctx.arc(x, y, Math.max(3, enemy.radius * 0.42), 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  if (enemy.camo) {
+    ctx.strokeStyle = revealed ? "#39ff14" : "rgba(57, 255, 20, 0.55)";
+    ctx.setLineDash([3, 3]);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(x, y, enemy.radius + 3, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  drawSnare(ctx, enemy, x, y, game.time);
+
+  if (enemy.hpMax > 1) {
+    const w = enemy.type === "monolith" ? 36 : 20;
+    const ratio = Math.max(0, enemy.hp / enemy.hpMax);
+    ctx.fillStyle = "rgba(0,0,0,0.45)";
+    ctx.fillRect(x - w / 2, y - enemy.radius - 10, w, 4);
+    ctx.fillStyle = ratio < 0.35 ? "#ff4d6d" : "#39ff14";
+    ctx.fillRect(x - w / 2, y - enemy.radius - 10, w * ratio, 4);
+  }
+  ctx.restore();
+}
+
+function drawShots(ctx, game) {
+  for (const shot of game.shots) {
+    if (shot.kind === "bolt") {
+      ctx.strokeStyle = "#b8ffb8";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(shot.x, shot.y);
+      const len = Math.hypot(shot.vx, shot.vy) || 1;
+      ctx.lineTo(shot.x - (shot.vx / len) * 10, shot.y - (shot.vy / len) * 10);
+      ctx.stroke();
+      continue;
+    }
+    if (game.time < shot.born) continue;
+    const p = Math.min(1, (game.time - shot.born) / shot.dur);
+    const x = shot.x + (shot.tx - shot.x) * p;
+    const y = shot.y + (shot.ty - shot.y) * p - Math.sin(p * Math.PI) * shot.arc;
+    ctx.fillStyle = "#ffe14a";
+    ctx.beginPath();
+    ctx.arc(x, y, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ff9f1c";
+    ctx.beginPath();
+    ctx.arc(x, y, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (const beam of game.beams) {
+    const alpha = Math.max(0, beam.life / beam.max);
+    if (beam.ring) {
+      ctx.strokeStyle = "rgba(255, 212, 90, " + alpha + ")";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(beam.x1, beam.y1, beam.ring, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = "rgba(255, 212, 90, " + alpha * 0.15 + ")";
+      ctx.fill();
+      continue;
+    }
+    ctx.strokeStyle = "rgba(215, 198, 255, " + alpha + ")";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(beam.x1, beam.y1);
+    ctx.lineTo(beam.x2, beam.y2);
+    ctx.stroke();
+  }
+}
+
+function draw(ctx, game, view) {
+  ctx.clearRect(0, 0, FIELD.w, FIELD.h);
+  ctx.save();
+  if (game.shake > 0.25) {
+    const j = game.shake;
+    const frame = Math.floor(game.time * 60);
+    ctx.translate((hash(frame, 3) - 0.5) * j * 2.2, (hash(frame, 4) - 0.5) * j * 2.2);
+  }
+
+  drawGround(ctx);
+  for (const scenery of game.scenery || []) {
+    if (scenery.kind === "pond") drawPond(ctx, scenery);
+    else if (scenery.kind === "stones") drawStones(ctx, scenery);
+    else if (scenery.kind === "shrine") drawShrine(ctx, scenery);
+  }
+  drawRoad(ctx, game);
+
+  for (const tower of game.towers) {
+    if (tower.kind !== "briar") continue;
+    const stats = statsFor(tower);
+    drawBriarField(ctx, tower.x, tower.y, stats.range, game.time, game.time - tower.fired < 0.24, false);
+  }
+
+  if (view.ghost) {
+    const at = cellCenter(view.ghost.c, view.ghost.r);
+    const spec = TOWERS[view.ghost.kind];
+    if (view.ghost.kind === "briar") drawBriarField(ctx, at.x, at.y, spec.range, game.time, false, !view.ghost.ok);
+    else drawRange(ctx, at.x, at.y, spec.range, view.ghost.ok);
+  }
+  if (game.selected) {
+    const tower = towerById(game, game.selected);
+    if (tower && tower.kind !== "briar") drawRange(ctx, tower.x, tower.y, statsFor(tower).range, true);
+  }
+
+  if (view.ghost) {
+    const at = cellCenter(view.ghost.c, view.ghost.r);
+    ctx.globalAlpha = 0.55;
+    drawTower(ctx, game, {
+      id: -1,
+      kind: view.ghost.kind,
+      x: at.x,
+      y: at.y,
+      rankA: 0,
+      rankB: 0,
+      fired: -10,
+    });
+    ctx.globalAlpha = 1;
+    if (!view.ghost.ok) {
+      ctx.strokeStyle = "#ff4d6d";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(at.x - 10, at.y - 10);
+      ctx.lineTo(at.x + 10, at.y + 10);
+      ctx.moveTo(at.x + 10, at.y - 10);
+      ctx.lineTo(at.x - 10, at.y + 10);
+      ctx.stroke();
+    }
+  }
+
+  for (const tower of game.towers) drawTower(ctx, game, tower);
+
+  const ordered = game.enemies.filter((e) => e.alive).sort((a, b) => a.dist - b.dist);
+  for (const enemy of ordered) drawEnemy(ctx, game, enemy);
+  drawBriarTethers(ctx, game);
+  drawBriarLashes(ctx, game);
+  drawShots(ctx, game);
+
+  for (const particle of game.particles) {
+    ctx.globalAlpha = Math.max(0, particle.life / particle.max);
+    ctx.fillStyle = particle.color;
+    ctx.fillRect(particle.x, particle.y, particle.size, particle.size);
+    ctx.globalAlpha = 1;
+  }
+  ctx.font = "12px 'Courier New', Courier, monospace";
+  for (const item of game.floaters) {
+    ctx.globalAlpha = Math.max(0, item.life);
+    ctx.fillStyle = item.color;
+    ctx.fillText(item.text, item.x, item.y);
+    ctx.globalAlpha = 1;
+  }
+
+  if (game.banner.text && game.time < game.banner.until) {
+    ctx.fillStyle = "rgba(0, 0, 0, 0.88)";
+    ctx.strokeStyle = "#39ff14";
+    ctx.lineWidth = 2;
+    roundRect(ctx, FIELD.w / 2 - 110, 16, 220, 36, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.save();
+    ctx.fillStyle = "#39ff14";
+    ctx.font = "18px 'Courier New', Courier, monospace";
+    ctx.textAlign = "center";
+    ctx.shadowColor = "#39ff14";
+    ctx.shadowBlur = 10;
+    ctx.fillText(game.banner.text, FIELD.w / 2, 40);
+    ctx.restore();
+  }
+
+  ctx.restore();
+}

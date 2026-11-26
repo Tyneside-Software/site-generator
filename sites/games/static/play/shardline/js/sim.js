@@ -1,0 +1,714 @@
+function createGame(roadIndex) {
+  const index = Math.max(0, Math.min(ROADS.length - 1, roadIndex || 0));
+  const road = ROADS[index];
+  const map = createMap(road);
+  return {
+    time: 0,
+    acc: 0,
+    speed: 1,
+    paused: false,
+    phase: "ready",
+    lives: START_LIVES,
+    gold: START_GOLD,
+    wave: 0,
+    road: index,
+    roadName: road.name,
+    hint: WAVES[0].hint || "",
+    banner: { text: "", until: 0 },
+    towers: [],
+    enemies: [],
+    shots: [],
+    beams: [],
+    particles: [],
+    floaters: [],
+    events: [],
+    queue: [],
+    occupied: new Set(),
+    selected: null,
+    pops: 0,
+    leaked: 0,
+    shake: 0,
+    nextId: 1,
+    lastPopSfx: -1,
+    waveMark: null,
+    path: map.path,
+    blocked: map.blocked,
+    samples: map.samples,
+    scenery: road.scenery,
+  };
+}
+
+function pushEvent(game, event) {
+  game.events.push(event);
+  if (game.events.length > 40) game.events.shift();
+}
+
+function statsFor(tower) {
+  const base = TOWERS[tower.kind];
+  const stats = {
+    attack: base.attack,
+    range: base.range,
+    cooldown: base.cooldown,
+    damage: base.damage,
+    pierce: base.pierce || 1,
+    splash: base.splash || 0,
+    shotSpeed: base.shotSpeed || 480,
+    damageType: base.damageType,
+    sees: !!base.sees,
+    bolts: base.bolts || 1,
+    bombs: base.bombs || 1,
+    burn: base.burn || 0,
+    reveal: !!base.reveal,
+    slow: base.slow || 1,
+    slowDur: base.slowDur || 0.4,
+    root: base.root || 0,
+    aura: base.aura || base.cooldown,
+  };
+  const chosen = tower.rankA > 0 ? "A" : tower.rankB > 0 ? "B" : null;
+  const rank = chosen === "A" ? tower.rankA : chosen === "B" ? tower.rankB : 0;
+  if (chosen) {
+    for (let i = 0; i < rank; i++) Object.assign(stats, base.upgrades[chosen][i].fx);
+  }
+  return stats;
+}
+
+function canBuild(game, col, row) {
+  if (col < 0 || row < 0 || col >= FIELD.cols || row >= FIELD.rows) return false;
+  const key = cellKey(col, row);
+  if (game.blocked.has(key)) return false;
+  if (game.occupied.has(key)) return false;
+  return true;
+}
+
+function bestTiles(game, range, limit) {
+  const scored = [];
+  for (let r = 0; r < FIELD.rows; r++) {
+    for (let c = 0; c < FIELD.cols; c++) {
+      if (!canBuild(game, c, r)) continue;
+      const at = cellCenter(c, r);
+      let hits = 0;
+      const segs = new Set();
+      for (const s of game.samples) {
+        if (Math.hypot(s.x - at.x, s.y - at.y) <= range) {
+          hits++;
+          segs.add(s.seg);
+        }
+      }
+      if (hits === 0) continue;
+      scored.push({ c, r, score: hits + segs.size * 6, hits });
+    }
+  }
+  scored.sort((a, b) => b.score - a.score || b.hits - a.hits);
+  return scored.slice(0, limit || scored.length);
+}
+
+function buildingOpen(game) {
+  return game.phase === "ready" || game.phase === "break";
+}
+
+function placeTower(game, kind, col, row) {
+  const spec = TOWERS[kind];
+  if (!spec || !canBuild(game, col, row) || game.gold < spec.cost) return null;
+  if (!buildingOpen(game)) return null;
+  game.gold -= spec.cost;
+  const at = cellCenter(col, row);
+  const tower = {
+    id: game.nextId++,
+    kind,
+    col,
+    row,
+    x: at.x,
+    y: at.y,
+    rankA: 0,
+    rankB: 0,
+    invested: spec.cost,
+    targeting: "first",
+    cooldown: 0.15,
+    aura: 0,
+    rootCd: 1.2,
+    fired: -10,
+  };
+  game.towers.push(tower);
+  game.occupied.add(cellKey(col, row));
+  game.selected = tower.id;
+  pushEvent(game, { type: "place" });
+  return tower;
+}
+
+function towerById(game, id) {
+  return game.towers.find((t) => t.id === id) || null;
+}
+
+function upgradeTower(game, id, path) {
+  const tower = towerById(game, id);
+  if (!tower || (path !== "A" && path !== "B")) return false;
+  if (path === "A" && tower.rankB > 0) return false;
+  if (path === "B" && tower.rankA > 0) return false;
+  const rank = path === "A" ? tower.rankA : tower.rankB;
+  const spec = TOWERS[tower.kind].upgrades[path][rank];
+  if (!spec || game.gold < spec.cost) return false;
+  if (!buildingOpen(game)) return false;
+  game.gold -= spec.cost;
+  tower.invested += spec.cost;
+  if (path === "A") tower.rankA += 1;
+  else tower.rankB += 1;
+  tower.fired = game.time;
+  pushEvent(game, { type: "upgrade" });
+  return true;
+}
+
+function sellTower(game, id) {
+  const index = game.towers.findIndex((t) => t.id === id);
+  if (index < 0 || !buildingOpen(game)) return 0;
+  const tower = game.towers[index];
+  const refund = Math.floor(tower.invested * SELL_RATE);
+  game.gold += refund;
+  game.occupied.delete(cellKey(tower.col, tower.row));
+  game.towers.splice(index, 1);
+  if (game.selected === id) game.selected = null;
+  pushEvent(game, { type: "sell", gold: refund });
+  return refund;
+}
+
+function setTargeting(game, id, mode) {
+  const tower = towerById(game, id);
+  if (!tower || !buildingOpen(game)) return;
+  if (!["first", "last", "strong", "close"].includes(mode)) return;
+  tower.targeting = mode;
+}
+
+function typeRbe(type) {
+  const def = ENEMIES[type];
+  let total = def.hp;
+  for (const child of def.children) total += typeRbe(child);
+  return total;
+}
+
+function enemyRbe(enemy) {
+  let total = enemy.hp;
+  for (const child of enemy.childTypes) total += typeRbe(child);
+  return total;
+}
+
+function spawnEnemy(game, type, dist) {
+  const def = ENEMIES[type];
+  const enemy = {
+    id: game.nextId++,
+    type,
+    hp: def.hp,
+    hpMax: def.hp,
+    speed: def.speed,
+    color: def.color,
+    radius: def.radius,
+    childTypes: def.children.slice(),
+    immune: def.immune.slice(),
+    camo: def.camo,
+    dist,
+    alive: true,
+    slowFactor: 1,
+    slowUntil: 0,
+    rootUntil: 0,
+    revealedUntil: 0,
+    burnUntil: 0,
+    burnNext: 0,
+    x: 0,
+    y: 0,
+    dx: 1,
+    dy: 0,
+  };
+  sit(game, enemy);
+  game.enemies.push(enemy);
+  return enemy;
+}
+
+function sit(game, enemy) {
+  const p = pointAt(game.path, enemy.dist);
+  enemy.x = p.x;
+  enemy.y = p.y;
+  enemy.dx = p.dx;
+  enemy.dy = p.dy;
+}
+
+function immuneTo(enemy, type) {
+  return enemy.immune.indexOf(type) !== -1;
+}
+
+function burst(game, x, y, color, n) {
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + hash(game.nextId, i);
+    const sp = 30 + hash(i, n) * 50;
+    game.particles.push({
+      x, y,
+      vx: Math.cos(a) * sp,
+      vy: Math.sin(a) * sp,
+      life: 0.35 + hash(n, i) * 0.2,
+      max: 0.5,
+      color,
+      size: 2 + (i % 3),
+    });
+  }
+  if (game.particles.length > 280) game.particles.splice(0, game.particles.length - 280);
+}
+
+function floater(game, x, y, text, color) {
+  game.floaters.push({ x, y, text, color, life: 0.85, vy: -32 });
+  if (game.floaters.length > 30) game.floaters.shift();
+}
+
+function soak(game, enemy, damage, type, ignoreImmunity, bucket) {
+  if (!enemy || !enemy.alive || damage <= 0) return;
+  if (!ignoreImmunity && immuneTo(enemy, type)) return;
+  const use = Math.min(enemy.hp, damage);
+  enemy.hp -= use;
+  game.gold += use;
+  bucket.gold += use;
+  if (enemy.hp > 0) return;
+  enemy.alive = false;
+  game.pops += 1;
+  bucket.pops += 1;
+  if (game.time - game.lastPopSfx > 0.045) {
+    game.lastPopSfx = game.time;
+    pushEvent(game, { type: "pop" });
+  }
+  burst(game, enemy.x, enemy.y, enemy.color, enemy.hpMax > 8 ? 12 : 7);
+  const excess = damage - use;
+  const kids = [];
+  for (let i = 0; i < enemy.childTypes.length; i++) {
+    kids.push(spawnEnemy(game, enemy.childTypes[i], Math.max(0, enemy.dist - i * 14)));
+  }
+  if (excess > 0) {
+    for (const kid of kids) soak(game, kid, excess, type, true, bucket);
+  }
+}
+
+function hitEnemy(game, enemy, damage, type) {
+  if (!enemy || !enemy.alive) return 0;
+  if (immuneTo(enemy, type)) return 0;
+  const before = { x: enemy.x, y: enemy.y };
+  const bucket = { gold: 0, pops: 0 };
+  soak(game, enemy, damage, type, false, bucket);
+  if (bucket.gold > 0) floater(game, before.x, before.y - enemy.radius, "+" + bucket.gold, "#39ff14");
+  return bucket.gold;
+}
+
+function visible(game, enemy, sees) {
+  if (!enemy.camo) return true;
+  if (sees) return true;
+  return enemy.revealedUntil > game.time;
+}
+
+function onField(enemy) {
+  return enemy.x > -12 && enemy.x < FIELD.w + 12 && enemy.y > -12 && enemy.y < FIELD.h + 12;
+}
+
+function speedMul(enemy, now) {
+  if (now < enemy.rootUntil) return 0;
+  if (now < enemy.slowUntil) return enemy.slowFactor;
+  return 1;
+}
+
+function applySlow(enemy, factor, duration, now) {
+  if (now >= enemy.slowUntil || factor < enemy.slowFactor) enemy.slowFactor = factor;
+  enemy.slowUntil = now + duration;
+}
+
+function inRange(tower, enemy, range) {
+  return Math.hypot(enemy.x - tower.x, enemy.y - tower.y) <= range + enemy.radius * 0.25;
+}
+
+function pickTarget(game, tower, stats) {
+  let best = null;
+  let bestKey = 0;
+  for (const enemy of game.enemies) {
+    if (!enemy.alive || !onField(enemy)) continue;
+    if (!visible(game, enemy, stats.sees)) continue;
+    if (!inRange(tower, enemy, stats.range)) continue;
+    let key;
+    if (tower.targeting === "last") key = -enemy.dist;
+    else if (tower.targeting === "close") key = -Math.hypot(enemy.x - tower.x, enemy.y - tower.y);
+    else if (tower.targeting === "strong") key = enemyRbe(enemy) * 1000 + enemy.dist;
+    else key = enemy.dist;
+    if (!best || key > bestKey) {
+      best = enemy;
+      bestKey = key;
+    }
+  }
+  return best;
+}
+
+function aimAt(game, tower, enemy, shotSpeed) {
+  const dist = Math.max(1, Math.hypot(enemy.x - tower.x, enemy.y - tower.y));
+  const lead = Math.min(0.55, dist / shotSpeed);
+  const ahead = pointAt(game.path, enemy.dist + enemy.speed * speedMul(enemy, game.time) * lead);
+  return ahead;
+}
+
+function fire(game, tower, stats, target) {
+  tower.fired = game.time;
+  tower.cooldown = stats.cooldown;
+  if (stats.attack === "bolt") {
+    const aim = aimAt(game, tower, target, stats.shotSpeed);
+    const dx = aim.x - tower.x;
+    const dy = aim.y - tower.y;
+    const len = Math.max(1, Math.hypot(dx, dy));
+    const nx = -dy / len;
+    const ny = dx / len;
+    for (let i = 0; i < stats.bolts; i++) {
+      const off = (i - (stats.bolts - 1) / 2) * 12;
+      const tx = aim.x + nx * off;
+      const ty = aim.y + ny * off;
+      const vx = tx - tower.x;
+      const vy = ty - tower.y;
+      const vlen = Math.max(1, Math.hypot(vx, vy));
+      game.shots.push({
+        kind: "bolt",
+        x: tower.x,
+        y: tower.y - 8,
+        vx: (vx / vlen) * stats.shotSpeed,
+        vy: (vy / vlen) * stats.shotSpeed,
+        damage: stats.damage,
+        damageType: stats.damageType,
+        pierce: stats.pierce,
+        sees: stats.sees,
+        hit: {},
+        alive: true,
+        life: 1.4,
+      });
+    }
+    pushEvent(game, { type: "shoot", kind: "bolt" });
+    return;
+  }
+  if (stats.attack === "bomb") {
+    for (let i = 0; i < stats.bombs; i++) {
+      const aim = aimAt(game, tower, target, stats.shotSpeed);
+      const spread = (i - (stats.bombs - 1) / 2) * 22;
+      const tx = aim.x + spread;
+      const ty = aim.y;
+      const travel = Math.max(0.28, Math.hypot(tx - tower.x, ty - tower.y) / stats.shotSpeed);
+      game.shots.push({
+        kind: "bomb",
+        x: tower.x,
+        y: tower.y,
+        tx,
+        ty,
+        born: game.time + i * 0.08,
+        dur: travel,
+        arc: 36,
+        damage: stats.damage,
+        splash: stats.splash,
+        damageType: stats.damageType,
+        sees: stats.sees,
+        burn: stats.burn,
+        alive: true,
+        started: false,
+      });
+    }
+    pushEvent(game, { type: "shoot", kind: "bomb" });
+    return;
+  }
+  if (stats.attack === "beam") {
+    hitEnemy(game, target, stats.damage, stats.damageType);
+    game.beams.push({ x1: tower.x, y1: tower.y - 16, x2: target.x, y2: target.y, life: 0.12, max: 0.12 });
+    pushEvent(game, { type: "shoot", kind: "beam" });
+  }
+}
+
+function explode(game, shot) {
+  shot.alive = false;
+  burst(game, shot.tx, shot.ty, "#ffb15a", 10);
+  for (const enemy of game.enemies.slice()) {
+    if (!enemy.alive) continue;
+    if (!visible(game, enemy, shot.sees)) continue;
+    if (Math.hypot(enemy.x - shot.tx, enemy.y - shot.ty) > shot.splash + enemy.radius) continue;
+    const lived = enemy.hp;
+    hitEnemy(game, enemy, shot.damage, shot.damageType);
+    if (shot.burn && enemy.alive) {
+      enemy.burnUntil = Math.max(enemy.burnUntil, game.time + shot.burn);
+      if (enemy.burnNext < game.time) enemy.burnNext = game.time + 0.45;
+    } else if (shot.burn && !enemy.alive && lived > 0) {
+      // The body popped. Burning sticks to children spawned at this spot this hit.
+      for (const kid of game.enemies) {
+        if (!kid.alive || kid === enemy) continue;
+        if (Math.hypot(kid.x - shot.tx, kid.y - shot.ty) > 18) continue;
+        if (kid.burnUntil < game.time + shot.burn && kid.dist >= enemy.dist - 20) {
+          kid.burnUntil = game.time + shot.burn * 0.6;
+          if (kid.burnNext < game.time) kid.burnNext = game.time + 0.45;
+        }
+      }
+    }
+  }
+}
+
+function cloneTower(tower) {
+  return {
+    id: tower.id,
+    kind: tower.kind,
+    col: tower.col,
+    row: tower.row,
+    x: tower.x,
+    y: tower.y,
+    rankA: tower.rankA,
+    rankB: tower.rankB,
+    invested: tower.invested,
+    targeting: tower.targeting,
+    cooldown: tower.cooldown,
+    aura: tower.aura,
+    rootCd: tower.rootCd,
+    fired: tower.fired,
+  };
+}
+
+function markWave(game, n) {
+  game.waveMark = {
+    wave: n,
+    gold: game.gold,
+    lives: game.lives,
+    pops: game.pops,
+    leaked: game.leaked,
+    nextId: game.nextId,
+    towers: game.towers.map(cloneTower),
+    occupied: Array.from(game.occupied),
+  };
+}
+
+function restoreWave(game) {
+  const mark = game.waveMark;
+  if (!mark) return false;
+  game.gold = mark.gold;
+  game.lives = mark.lives;
+  game.pops = mark.pops;
+  game.leaked = mark.leaked;
+  game.nextId = mark.nextId;
+  game.towers = mark.towers.map(cloneTower);
+  game.occupied = new Set(mark.occupied);
+  game.enemies = [];
+  game.queue = [];
+  game.shots = [];
+  game.beams = [];
+  game.particles = [];
+  game.floaters = [];
+  game.selected = null;
+  game.paused = false;
+  game.shake = 0;
+  game.banner = { text: "", until: 0 };
+  game.wave = mark.wave - 1;
+  game.phase = mark.wave <= 1 ? "ready" : "break";
+  const upcoming = WAVES[mark.wave - 1];
+  game.hint = (upcoming && upcoming.hint) || "Same wave. Change the defence, then send.";
+  return true;
+}
+
+function appendWave(game, n) {
+  const def = WAVES[n - 1];
+  if (!def) return false;
+  markWave(game, n);
+  game.wave = n;
+  game.phase = "combat";
+  game.hint = "Watch the road.";
+  game.banner = { text: "Wave " + n, until: game.time + 2.2 };
+  let t = game.time + 0.4;
+  if (game.queue.length) t = game.queue[game.queue.length - 1].at + 0.85;
+  for (const group of def.groups) {
+    for (let i = 0; i < group.count; i++) {
+      game.queue.push({ type: group.type, at: t });
+      t += group.gap;
+    }
+  }
+  pushEvent(game, { type: "wave", wave: n });
+  return true;
+}
+
+function callWave(game) {
+  if (game.phase === "ready") return appendWave(game, 1);
+  if (game.phase === "break") return appendWave(game, game.wave + 1);
+  return false;
+}
+
+function leak(game, enemy) {
+  if (!enemy.alive) return;
+  const loss = enemyRbe(enemy);
+  enemy.alive = false;
+  game.lives -= loss;
+  game.leaked += loss;
+  floater(game, Math.min(FIELD.w - 40, enemy.x), enemy.y, "-" + loss, "#ff4d6d");
+  game.shake = Math.min(9, game.shake + Math.min(6, loss / 5));
+  pushEvent(game, { type: "leak", loss });
+  if (game.lives <= 0) {
+    game.lives = 0;
+    game.phase = "lost";
+    pushEvent(game, { type: "lose" });
+  }
+}
+
+function tick(game, dt) {
+  if (game.phase === "won" || game.phase === "lost") return;
+
+  while (game.queue.length && game.queue[0].at <= game.time) {
+    const spawn = game.queue.shift();
+    spawnEnemy(game, spawn.type, 0);
+  }
+
+  for (const enemy of game.enemies) {
+    if (!enemy.alive) continue;
+    const mul = speedMul(enemy, game.time);
+    enemy.dist += enemy.speed * mul * dt;
+    sit(game, enemy);
+    if (enemy.dist >= game.path.length) leak(game, enemy);
+    if (game.phase === "lost") return;
+  }
+
+  for (const enemy of game.enemies) {
+    if (!enemy.alive || enemy.burnUntil <= game.time || game.time < enemy.burnNext) continue;
+    enemy.burnNext += 0.45;
+    hitEnemy(game, enemy, 1, "blast");
+  }
+
+  for (const tower of game.towers) {
+    const stats = statsFor(tower);
+    if (!stats.reveal) continue;
+    for (const enemy of game.enemies) {
+      if (!enemy.alive || !enemy.camo) continue;
+      if (inRange(tower, enemy, stats.range)) enemy.revealedUntil = game.time + 0.3;
+    }
+  }
+
+  for (const tower of game.towers) {
+    const stats = statsFor(tower);
+    if (stats.attack === "aura") {
+      const near = [];
+      for (const enemy of game.enemies) {
+        if (!enemy.alive || !onField(enemy)) continue;
+        if (!visible(game, enemy, stats.sees)) continue;
+        if (!inRange(tower, enemy, stats.range)) continue;
+        near.push(enemy);
+        applySlow(enemy, stats.slow, stats.slowDur, game.time);
+      }
+      tower.aura -= dt;
+      if (tower.aura <= 0) {
+        tower.aura = stats.aura;
+        tower.fired = game.time;
+        for (const enemy of near) {
+          if (enemy.alive) hitEnemy(game, enemy, stats.damage, stats.damageType);
+        }
+      }
+      if (stats.root) {
+        tower.rootCd -= dt;
+        if (tower.rootCd <= 0 && near.length) {
+          let strongest = near[0];
+          for (const enemy of near) if (enemyRbe(enemy) > enemyRbe(strongest)) strongest = enemy;
+          if (strongest.alive) strongest.rootUntil = game.time + stats.root;
+          tower.rootCd = 3.3;
+        }
+      }
+      continue;
+    }
+    tower.cooldown -= dt;
+    if (tower.cooldown > 0) continue;
+    const target = pickTarget(game, tower, stats);
+    if (!target) continue;
+    fire(game, tower, stats, target);
+  }
+
+  for (const shot of game.shots) {
+    if (!shot.alive) continue;
+    if (shot.kind === "bolt") {
+      shot.x += shot.vx * dt;
+      shot.y += shot.vy * dt;
+      shot.life -= dt;
+      for (const enemy of game.enemies) {
+        if (!shot.alive || !enemy.alive) continue;
+        if (shot.hit[enemy.id]) continue;
+        if (!visible(game, enemy, shot.sees)) continue;
+        if (Math.hypot(enemy.x - shot.x, enemy.y - shot.y) > enemy.radius + 6) continue;
+        shot.hit[enemy.id] = true;
+        if (immuneTo(enemy, shot.damageType)) {
+          shot.alive = false;
+          burst(game, enemy.x, enemy.y, "#d5dee6", 4);
+          break;
+        }
+        hitEnemy(game, enemy, shot.damage, shot.damageType);
+        shot.pierce -= 1;
+        if (shot.pierce <= 0) {
+          shot.alive = false;
+          break;
+        }
+      }
+      if (shot.life <= 0 || shot.x < -80 || shot.x > FIELD.w + 80 || shot.y < -80 || shot.y > FIELD.h + 80) {
+        shot.alive = false;
+      }
+      continue;
+    }
+    if (shot.kind === "bomb") {
+      if (game.time < shot.born) continue;
+      const p = (game.time - shot.born) / shot.dur;
+      if (p >= 1) explode(game, shot);
+    }
+  }
+
+  game.enemies = game.enemies.filter((e) => e.alive);
+  game.shots = game.shots.filter((s) => s.alive);
+
+  if (game.phase === "combat" && game.queue.length === 0 && game.enemies.length === 0) {
+    if (game.wave >= WAVES.length) {
+      game.phase = "won";
+      game.banner = { text: game.roadName + " is quiet", until: game.time + 5 };
+      pushEvent(game, { type: "win" });
+    } else {
+      game.phase = "break";
+      const next = WAVES[game.wave];
+      game.hint = (next && next.hint) || "The road is clear. Build, then send.";
+      game.banner = { text: "Build", until: game.time + 2.2 };
+    }
+  }
+
+  for (const particle of game.particles) {
+    particle.life -= dt;
+    particle.x += particle.vx * dt;
+    particle.y += particle.vy * dt;
+    particle.vy += 20 * dt;
+  }
+  game.particles = game.particles.filter((p) => p.life > 0);
+  for (const floater of game.floaters) {
+    floater.life -= dt;
+    floater.y += floater.vy * dt;
+  }
+  game.floaters = game.floaters.filter((f) => f.life > 0);
+  for (const beam of game.beams) beam.life -= dt;
+  game.beams = game.beams.filter((b) => b.life > 0);
+  game.shake = Math.max(0, game.shake - dt * 12);
+}
+
+function step(game, dt) {
+  if (game.paused || game.phase === "won" || game.phase === "lost") return;
+  game.acc += dt * game.speed;
+  const h = 1 / 60;
+  let n = 0;
+  while (game.acc >= h && n < 12) {
+    game.time += h;
+    tick(game, h);
+    game.acc -= h;
+    n += 1;
+    if (game.phase === "won" || game.phase === "lost") {
+      game.acc = 0;
+      break;
+    }
+  }
+  if (n === 12) game.acc = 0;
+}
+
+function waveRoster(index) {
+  const wave = WAVES[index];
+  if (!wave) return [];
+  const counts = [];
+  const seen = {};
+  for (const group of wave.groups) {
+    if (seen[group.type] == null) {
+      seen[group.type] = counts.length;
+      counts.push({ type: group.type, count: 0 });
+    }
+    counts[seen[group.type]].count += group.count;
+  }
+  return counts;
+}
+
+
