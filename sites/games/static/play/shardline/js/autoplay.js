@@ -6,8 +6,19 @@ let maxRank = 5;
 // on the opening bend, which the suite uses to show that pile leaking early.
 let placeSpread = true;
 
-function stationFor(kind, index) {
-  const table = {
+function stationFor(kind, index, road) {
+  // Quiet Gate climbs off the top of the board. The shared seats leave that
+  // last vertical bare, and the fast children of a popped Glimmer walk it.
+  // The heavy gun and its root sit on the long lane. A swift gun and the
+  // shed kiln sit on the exit itself.
+  const quiet = {
+    quill: [0.62, 0.18, 0.93, 0.84],
+    kiln: [0.34, 0.97, 0.55],
+    prism: [0.28, 0.7],
+    briar: [0.62, 0.93],
+    hive: [0.24, 0.42],
+  };
+  const table = road === 3 ? quiet : {
     // First quill is the heavy gun on the middle straight. The next two are the
     // swift guns. The fourth is the second heavy gun, on the late fold, so a
     // fat shell is finished there instead of beside the first gun.
@@ -100,7 +111,7 @@ function buyKind(game, kind, alongOverride, strict) {
   const cost = reinforcementCost(kind, have[kind] || 0);
   if (game.gold - cost < keptGold(game, kind)) return false;
   const surcharge = cost - TOWERS[kind].cost;
-  const along = alongOverride != null ? alongOverride : placeSpread ? stationFor(kind, have[kind] || 0) : 0.16;
+  const along = alongOverride != null ? alongOverride : placeSpread ? stationFor(kind, have[kind] || 0, game.road) : 0.16;
   const tiles = tilesAlong(game, TOWERS[kind].range, along, 24);
   // A planned station may fall back to the busiest tile. A reinforcement must
   // stay on the stretch it was bought for, or the later road stays empty.
@@ -116,7 +127,9 @@ function buyKind(game, kind, alongOverride, strict) {
       return false;
     }
     tower.invested += surcharge;
-    tower.targeting = "strong";
+    // The shed kiln faces the gate. Strong would chew the shell and let the
+    // last children walk the exit.
+    tower.targeting = game.road === 0 && kind === "kiln" && along >= 0.8 ? "first" : "strong";
     return true;
   }
   return false;
@@ -325,8 +338,61 @@ function placeOnBare(game, allow) {
   return false;
 }
 
+// The hard beam sits beside the later heavy quill, so a fat body is wounded
+// in the middle and finished further down. A Bulwark still has to walk into it.
+function lanceAlong(game) {
+  const heavies = game.towers.filter((tower) => tower.kind === "quill" && tower.rankB >= 2);
+  heavies.sort((a, b) => towerAlong(game, a) - towerAlong(game, b));
+  const seat = heavies.length > 1 ? heavies[1] : heavies[0];
+  return seat ? towerAlong(game, seat) : 0.84;
+}
+
+// After the wave-40 shell, and not before, field the three tools the lesson
+// never buys. Rank 2 is enough to show the path. The top ranks wait until the
+// core can hold, and the hard beam is finished before the hives are, so the
+// single Bulwark still meets a ranked beam. A hive bought here has not fought
+// the wave-40 shell.
+function fieldSpecials(game, allow) {
+  if (!placeSpread || maxRank <= 2 || game.wave < 40) return false;
+  const shown = 2;
+  const prisms = game.towers.filter((tower) => tower.kind === "prism");
+  const hives = game.towers.filter((tower) => tower.kind === "hive");
+  const keen = hives.find((tower) => tower.rankB > 0);
+  const brood = hives.find((tower) => tower.rankA > 0);
+  const lance = prisms.find((tower) => tower.rankA > 0);
+  const bareHive = hives.find((tower) => tower.rankA === 0 && tower.rankB === 0);
+  const barePrism = prisms.find((tower) => tower.rankA === 0 && tower.rankB === 0);
+  if (allow.hive && (!keen || keen.rankB < shown)) {
+    if (!keen && bareHive) return climbPath(game, bareHive, "B", shown);
+    if (!keen) {
+      const along = stationFor("hive", 0, game.road);
+      return buyKind(game, "hive", along, true) || buyKind(game, "hive", along - 0.06, true) || buyKind(game, "hive", along + 0.06, true);
+    }
+    return climbPath(game, keen, "B", shown);
+  }
+  if (allow.hive && (!brood || brood.rankA < shown)) {
+    if (!brood && bareHive) return climbPath(game, bareHive, "A", shown);
+    if (!brood) {
+      const along = stationFor("hive", 1, game.road);
+      return buyKind(game, "hive", along, true) || buyKind(game, "hive", along - 0.06, true) || buyKind(game, "hive", along + 0.06, true);
+    }
+    return climbPath(game, brood, "A", shown);
+  }
+  if (allow.prism && (!lance || lance.rankA < shown)) {
+    if (!lance && barePrism) return climbPath(game, barePrism, "A", shown);
+    if (!lance) {
+      const along = lanceAlong(game);
+      return buyKind(game, "prism", along, true) || buyKind(game, "prism");
+    }
+    return climbPath(game, lance, "A", shown);
+  }
+  if (allow.prism && lance && coreReady(game) && lance.rankA < maxRank) return climbPath(game, lance, "A", maxRank);
+  return false;
+}
+
 // The file kiln, the hard beam, and the clinging briar are bought once the
 // practised set can already hold. Each is one tower, then ranked on that path.
+// The hard beam and both hives are usually already down by then.
 function ensureSibling(game, allow) {
   const kilns = game.towers.filter((tower) => tower.kind === "kiln");
   const prisms = game.towers.filter((tower) => tower.kind === "prism");
@@ -336,10 +402,7 @@ function ensureSibling(game, allow) {
     if (buyKind(game, "kiln", 0.5, true) || buyKind(game, "kiln")) return true;
   }
   if (allow.prism && !prisms.some((tower) => tower.rankA > 0) && !prisms.some(unranked)) {
-    const heavies = game.towers.filter((tower) => tower.kind === "quill" && tower.rankB >= 2);
-    heavies.sort((a, b) => towerAlong(game, a) - towerAlong(game, b));
-    const seat = heavies.length > 1 ? heavies[1] : heavies[0];
-    const along = seat ? towerAlong(game, seat) : 0.84;
+    const along = lanceAlong(game);
     if (buyKind(game, "prism", along, true) || buyKind(game, "prism")) return true;
   }
   if (allow.briar && !briars.some((tower) => tower.rankB > 0) && !briars.some(unranked)) {
@@ -359,11 +422,11 @@ function ensureHive(game, allow) {
   const unranked = (tower) => tower.rankA === 0 && tower.rankB === 0;
   if (hives.some(unranked)) return false;
   if (!hives.some((tower) => tower.rankB > 0)) {
-    const along = stationFor("hive", 0);
+    const along = stationFor("hive", 0, game.road);
     return buyKind(game, "hive", along, true) || buyKind(game, "hive", along - 0.06, true) || buyKind(game, "hive", along + 0.06, true);
   }
   if (!hives.some((tower) => tower.rankA > 0)) {
-    const along = stationFor("hive", 1);
+    const along = stationFor("hive", 1, game.road);
     return buyKind(game, "hive", along, true) || buyKind(game, "hive", along - 0.06, true) || buyKind(game, "hive", along + 0.06, true);
   }
   return false;
@@ -429,6 +492,17 @@ function climbPath(game, tower, path, ceiling) {
   return payUpgrade(game, tower, path);
 }
 
+// The quiet after wave 20 holds 398 gold. Gorepoint costs 400. Spending the
+// purse on a cheaper sidegrade leaves the heavy quill at its lesson rank for
+// the first generated shell. Send instead, and buy the bite the moment it is affordable.
+function biteShort(game) {
+  if (!placeSpread || maxRank <= 2 || game.wave < 20 || game.wave >= 36) return false;
+  const hero = game.towers.find((tower) => tower.kind === "quill" && tower.rankA === 0);
+  if (!hero || hero.rankB >= 3) return false;
+  const spec = TOWERS.quill.upgrades.B[hero.rankB];
+  return !!(spec && game.gold < spec.cost);
+}
+
 function climb(game, allow) {
   // Sibling paths wait until this set can hold. Buying them earlier spends
   // the quiet that should be growing the two heavy quills and two hot kilns.
@@ -442,6 +516,9 @@ function climb(game, allow) {
   const kiln = game.towers.find((tower) => tower.kind === "kiln");
   const prism = game.towers.find((tower) => tower.kind === "prism");
   const briar = game.towers.find((tower) => tower.kind === "briar");
+  if (allow.quill && maxRank > 2 && game.wave >= 20 && hero && hero.rankA === 0 && hero.rankB < 4) {
+    if (climbPath(game, hero, "B", ceiling)) return true;
+  }
   if (allow.quill && thick) {
     const heavy = game.towers.filter((tower) => tower.kind === "quill" && tower.rankA === 0);
     for (const quill of heavy) {
@@ -483,8 +560,13 @@ function climb(game, allow) {
 function autoAct(game, allow) {
   if (!buildingOpen(game)) return false;
   const use = allow || { quill: true, kiln: true, prism: true, briar: true, hive: true };
-  const climbing = game.wave >= 20 && maxRank > 2 && climb(game, use);
-  const bought = climbing || spendPlan(game, use) || reinforce(game, use);
+  if (biteShort(game)) {
+    callWave(game);
+    return false;
+  }
+  const special = fieldSpecials(game, use);
+  const climbing = !special && game.wave >= 20 && maxRank > 2 && climb(game, use);
+  const bought = special || climbing || spendPlan(game, use) || reinforce(game, use);
   if (!bought && buildingOpen(game)) callWave(game);
   return bought;
 }
