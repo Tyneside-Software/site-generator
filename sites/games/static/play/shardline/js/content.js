@@ -239,7 +239,7 @@ const TOWERS = {
     hotkey: "5",
     cost: 420,
     role: "One drone per fat shell.",
-    blurb: "Locks a foe inside the ring. The drone follows that foe until it pops, biting like a quill, then flies home before it can lock again. More drones lock more shells, one each. A keener drone is for one fat shell: two drones will not share it. A poor buy against a file. It will not lock a Plate or a Bulwark, and it cannot see a Glimmer.",
+    blurb: "Locks a foe inside the ring. The drone follows that foe until it pops, stays with what that body sheds, and flies home once those descendants are gone. It will not stay on a Plate or a Bulwark. Up to three drones, one foe each. The finished brood bites harder. A keener drone is for one fat shell: two drones will not share it, and a body of 3200 or more takes 2 from each bolt. A poor buy against a file. It cannot see a Glimmer.",
     attack: "drone",
     range: 116,
     cooldown: 0.2,
@@ -256,15 +256,16 @@ const TOWERS = {
         { name: "Second Drone", cost: 180, text: "A second drone. Each locks its own foe.", fx: { drones: 2 } },
         { name: "Twin Tempo", cost: 260, text: "Those two bite faster.", fx: { cooldown: 0.16 } },
         { name: "Third Drone", cost: 460, text: "Three drones out. Still one foe each.", fx: { drones: 3 } },
-        { name: "Fourth Drone", cost: 740, text: "Four drones. A file of shells, not a file of sparks.", fx: { drones: 4 } },
-        { name: "Brood", cost: 1080, text: "Five drones, biting a little faster. Each still flies home first.", fx: { drones: 5, cooldown: 0.15 } },
+        { name: "Twin Brood", cost: 740, text: "Two bolts from each drone. They bite slower. Still one foe each.", fx: { bolts: 2, cooldown: 0.3 } },
+        { name: "Brood", cost: 1080, text: "Those two bolts come faster. Each drone finishes what its foe sheds, then flies home.", fx: { bolts: 2, cooldown: 0.28 } },
       ],
       B: [
-        { name: "Keen Sting", cost: 170, text: "The one drone bites faster, then still flies home.", fx: { cooldown: 0.16 } },
+        { name: "Keen Sting", cost: 170, text: "The one drone bites faster. It stays with what that body sheds, then flies home.", fx: { cooldown: 0.16 } },
         { name: "Barbed Sting", cost: 290, text: "A faster bite on that one body.", fx: { cooldown: 0.13 } },
         { name: "Twin Sting", cost: 560, text: "Two bolts into the body it is following.", fx: { bolts: 2, cooldown: 0.15 } },
         { name: "Deep Sting", cost: 860, text: "The two bolts come faster.", fx: { cooldown: 0.12 } },
-        { name: "Shellsting", cost: 1240, text: "The two bolts, fired faster.", fx: { bolts: 2, cooldown: 0.11 } },
+        // 3200 sits above the wave-76 shell and the wave-80 shell, so those still take 1. Do not lower this gate onto them.
+        { name: "Shellsting", cost: 1240, text: "Each bolt does 2 to a body of 3200 or more, fired a little faster. Anything thinner takes 1.", fx: { bolts: 2, cooldown: 0.11, thick: 2, thickAt: 3200 } },
       ],
     },
   },
@@ -370,7 +371,7 @@ function examWave(n) {
   if (n === 76) {
     return {
       pay: latePay(n),
-      hint: "One fat shell. The keener drone follows it. Another drone will not share it.",
+      hint: "One fat shell. The drone that pops it stays for the shed. Another drone will not share it.",
       groups: [{ type: "monolith", count: 1, gap: 0.5, hp: 3100 }],
     };
   }

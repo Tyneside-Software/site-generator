@@ -18,7 +18,7 @@ You have 50 lives and 650 gold. Enemies walk the road. Anything that leaves the 
 - **Kiln** — cracks Plate. A hot pot deletes a thick clump. A volley of small pots steps along a spaced file. It cannot see Glimmer.
 - **Prism** — the only tower that sees Glimmer. One path is the hard beam: one foe at a time, and the shot that cracks a single Bulwark. The other reaches further, and Beacon shows Glimmer to every other tower. Magic cracks Plate.
 - **Briar** — the partner for a short quill. A root holds one thick body still. A clinging slow keeps a whole file walking slowly. The prick is light and will not crack Plate.
-- **Hive** — one drone per fat shell. The ring only locks. The drone follows that foe until it pops, biting like a quill, then flies home before the next lock. More drones lock more shells, one each. A keener drone is for one fat shell, and two drones will not share it. A poor buy against a file. It will not lock Plate or Bulwark, and it cannot see Glimmer.
+- **Hive** — one drone per fat shell. The ring only locks. The drone follows that foe until it pops, stays with what that body sheds, and flies home once those descendants are gone. It will not stay on Plate or Bulwark. Up to three drones, one foe each, and the finished brood bites harder. A keener drone is for one fat shell: two drones will not share it, and a body of 3200 or more takes 2 from each bolt. A poor buy against a file. It cannot see Glimmer.
 
 Each tower has two upgrade paths and five ranks. Buying one path locks the other. The later ranks are how a tower keeps up, so the verge does not have to fill with base towers. Sell returns the full cost.
 

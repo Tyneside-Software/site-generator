@@ -485,7 +485,9 @@ function describeStats(stats) {
   if (stats.slowDur > 0.5) bits.push("slow lingers " + seconds(stats.slowDur) + "s");
   if (stats.drones) bits.push(stats.drones + (stats.drones === 1 ? " drone" : " drones"));
   if (stats.bolts > 1) bits.push(stats.bolts + " bolts");
-  if (stats.thick > stats.damage) bits.push(stats.thick + " vs a thick body");
+  if (stats.thick > stats.damage) {
+    bits.push(stats.thickAt > stats.thick ? stats.thick + " vs a body of " + stats.thickAt + "+" : stats.thick + " vs a thick body");
+  }
   return bits.join(" · ");
 }
 

@@ -66,6 +66,7 @@ function statsFor(tower) {
     rootCd: base.rootCd || 3.3,
     aura: base.aura || base.cooldown,
     thick: base.thick || 0,
+    thickAt: base.thickAt || 0,
     drones: base.drones || 0,
     droneSpeed: base.droneSpeed || 0,
   };
@@ -221,6 +222,7 @@ function spawnEnemy(game, type, dist, hp) {
     rootedBy: {},
     burnUntil: 0,
     burnNext: 0,
+    ancestors: [],
     x: 0,
     y: 0,
     dx: 1,
@@ -285,7 +287,9 @@ function soak(game, enemy, damage, type, ignoreImmunity, bucket, spill) {
   if (spill != null) excess = Math.min(excess, spill);
   const kids = [];
   for (let i = 0; i < enemy.childTypes.length; i++) {
-    kids.push(spawnEnemy(game, enemy.childTypes[i], Math.max(0, enemy.dist - i * 14)));
+    const kid = spawnEnemy(game, enemy.childTypes[i], Math.max(0, enemy.dist - i * 14));
+    kid.ancestors = enemy.ancestors.concat(enemy.id);
+    kids.push(kid);
   }
   if (excess > 0) {
     for (const kid of kids) soak(game, kid, excess, type, true, bucket);
@@ -386,6 +390,7 @@ function launchBolts(game, tower, stats, target, x, y, from) {
       damageType: stats.damageType,
       pierce: stats.pierce,
       thick: stats.thick || 0,
+      thickAt: stats.thickAt || 0,
       sees: stats.sees,
       hit: {},
       alive: true,
@@ -497,6 +502,7 @@ function cloneTower(tower) {
       fy: drone.fy,
       state: drone.state,
       targetId: drone.targetId,
+      lineId: drone.lineId || 0,
       cooldown: drone.cooldown,
     })),
   };
@@ -543,6 +549,7 @@ function ensureDrones(game, tower) {
       fy: nyOf(home, tower),
       state: "idle",
       targetId: 0,
+      lineId: 0,
       cooldown: 0.1 + tower.drones.length * 0.05,
     });
   }
@@ -695,7 +702,7 @@ function dronePerch(game, enemy, drone) {
   return pushOffRoad(game, best);
 }
 
-function claimDroneTarget(game, tower, stats, drone) {
+function droneTaken(game, drone) {
   const taken = {};
   for (const otherTower of game.towers) {
     if (!otherTower.drones) continue;
@@ -703,6 +710,18 @@ function claimDroneTarget(game, tower, stats, drone) {
       if (other !== drone && other.state === "chase" && other.targetId) taken[other.targetId] = true;
     }
   }
+  return taken;
+}
+
+function inLine(enemy, lineId) {
+  if (enemy.id === lineId) return true;
+  const ancestors = enemy.ancestors;
+  for (let i = 0; i < ancestors.length; i++) if (ancestors[i] === lineId) return true;
+  return false;
+}
+
+function claimDroneTarget(game, tower, stats, drone) {
+  const taken = droneTaken(game, drone);
   let best = null;
   let bestKey = 0;
   for (const enemy of game.enemies) {
@@ -719,8 +738,37 @@ function claimDroneTarget(game, tower, stats, drone) {
   return best;
 }
 
-// The ring only grants the lock. The drone then stays with that foe, even
-// outside the ring, and will not take another until it is home.
+// Children of the locked body. Pierce still refuses Plate and Bulwark, so a
+// line that has shed down to those does not keep the drone.
+function claimLine(game, tower, stats, drone) {
+  if (!drone.lineId) return null;
+  const taken = droneTaken(game, drone);
+  let best = null;
+  let bestKey = 0;
+  for (const enemy of game.enemies) {
+    if (!enemy.alive || !onField(enemy) || taken[enemy.id]) continue;
+    if (!inLine(enemy, drone.lineId)) continue;
+    if (!visible(game, enemy, stats.sees)) continue;
+    if (immuneTo(enemy, stats.damageType)) continue;
+    const key = targetKey(tower, enemy);
+    if (!best || key > bestKey) {
+      best = enemy;
+      bestKey = key;
+    }
+  }
+  return best;
+}
+
+function sendDroneHome(game, tower, drone, index) {
+  drone.state = "return";
+  drone.targetId = 0;
+  drone.lineId = 0;
+  const home = droneHome(game, tower, index, tower.drones.length);
+  faceAt(drone, home.x, home.y);
+}
+
+// The ring only grants a new lock. The drone stays with that foe outside the
+// ring, and with every descendant it can bite, then flies home before the next.
 function updateDrones(game, tower, stats, dt) {
   ensureDrones(game, tower);
   const speed = stats.droneSpeed || 220;
@@ -732,21 +780,25 @@ function updateDrones(game, tower, stats, dt) {
       const parked = flyToward(drone, home.x, home.y, speed, dt);
       drone.state = parked ? "idle" : "return";
       drone.targetId = 0;
+      drone.lineId = 0;
       if (!parked) continue;
       const next = claimDroneTarget(game, tower, stats, drone);
       if (!next) continue;
       drone.state = "chase";
       drone.targetId = next.id;
+      drone.lineId = next.id;
       faceAt(drone, next.x, next.y);
       continue;
     }
-    const target = enemyById(game, drone.targetId);
+    let target = enemyById(game, drone.targetId);
     if (!target) {
-      drone.state = "return";
-      drone.targetId = 0;
-      const home = droneHome(game, tower, index, tower.drones.length);
-      faceAt(drone, home.x, home.y);
-      continue;
+      target = claimLine(game, tower, stats, drone);
+      if (!target) {
+        sendDroneHome(game, tower, drone, index);
+        continue;
+      }
+      drone.targetId = target.id;
+      faceAt(drone, target.x, target.y);
     }
     const perch = dronePerch(game, target, drone);
     flyClear(game, drone, perch.x, perch.y, speed, dt);
@@ -758,10 +810,12 @@ function updateDrones(game, tower, stats, dt) {
     drone.cooldown = stats.cooldown;
     tower.fired = game.time;
     if (!target.alive) {
-      drone.state = "return";
-      drone.targetId = 0;
-      const home = droneHome(game, tower, index, tower.drones.length);
-      faceAt(drone, home.x, home.y);
+      const heir = claimLine(game, tower, stats, drone);
+      if (!heir) sendDroneHome(game, tower, drone, index);
+      else {
+        drone.targetId = heir.id;
+        faceAt(drone, heir.x, heir.y);
+      }
     }
   }
 }
@@ -954,7 +1008,8 @@ function tick(game, dt) {
         // The heavy bite lands only when the body is at least that thick.
         // A geode meets Deepnib and does not meet Heartspike. The surplus of
         // that bite does not spill, so the shed spawns and walks.
-        const thickHit = shot.thick && enemy.hpMax >= shot.thick;
+        const gate = shot.thickAt || shot.thick;
+        const thickHit = shot.thick && enemy.hpMax >= gate;
         const bite = thickHit ? shot.thick : shot.damage;
         hitEnemy(game, enemy, bite, shot.damageType, thickHit ? 0 : null);
         shot.pierce -= 1;
