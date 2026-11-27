@@ -433,12 +433,21 @@ function renderPlaceCard() {
   els.placeFacts.textContent = towerFacts(spec);
 }
 
+function seconds(n) {
+  return String(Math.round(n * 100) / 100);
+}
+
 function towerFacts(spec) {
   const bits = ["Range " + spec.range];
   if (spec.attack === "aura") {
+    bits.push("pricks every " + seconds(spec.aura || spec.cooldown) + "s");
     bits.push("moves at " + Math.round(spec.slow * 100) + "% speed");
     bits.push(spec.damage + " " + spec.damageType + " prick");
+  } else if (spec.attack === "drone") {
+    bits.push("bites every " + seconds(spec.cooldown) + "s");
+    bits.push(spec.damage + " " + spec.damageType);
   } else {
+    bits.push("every " + seconds(spec.cooldown) + "s");
     bits.push(spec.damage + " " + spec.damageType);
   }
   if (spec.splash) bits.push("splash " + spec.splash);
@@ -455,18 +464,25 @@ function towerFacts(spec) {
 function describeStats(stats) {
   const bits = ["range " + Math.round(stats.range)];
   if (stats.attack === "aura") {
+    bits.push("pricks every " + seconds(stats.aura) + "s");
     bits.push("moves at " + Math.round(stats.slow * 100) + "% speed");
     bits.push(stats.damage + " " + stats.damageType + " prick");
+  } else if (stats.attack === "drone") {
+    bits.push("bites every " + seconds(stats.cooldown) + "s");
+    bits.push(stats.damage + " " + stats.damageType);
   } else {
+    bits.push("every " + seconds(stats.cooldown) + "s");
     bits.push(stats.damage + " " + stats.damageType);
   }
   if (stats.pierce > 1) bits.push("pierce " + stats.pierce);
   if (stats.splash) bits.push("splash " + Math.round(stats.splash));
+  if (stats.bombs > 1) bits.push(stats.bombs + " pots");
+  if (stats.burn) bits.push("burns for " + seconds(stats.burn) + "s");
   if (stats.sees) bits.push("sees Glimmer");
   else if (stats.attack !== "beam") bits.push("blind to Glimmer");
   if (stats.reveal) bits.push("reveals Glimmer");
-  if (stats.root) bits.push("pins the strongest");
-  if (stats.slowDur > 0.5) bits.push("slow lingers");
+  if (stats.root) bits.push("pins the strongest for " + seconds(stats.root) + "s");
+  if (stats.slowDur > 0.5) bits.push("slow lingers " + seconds(stats.slowDur) + "s");
   if (stats.drones) bits.push(stats.drones + (stats.drones === 1 ? " drone" : " drones"));
   if (stats.bolts > 1) bits.push(stats.bolts + " bolts");
   if (stats.thick > stats.damage) bits.push(stats.thick + " vs a thick body");
