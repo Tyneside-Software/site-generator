@@ -853,6 +853,7 @@ function appendWave(game, n) {
   let t = game.time + 0.4;
   if (game.queue.length) t = game.queue[game.queue.length - 1].at + 0.85;
   for (const group of def.groups) {
+    if (group.hold) t += group.hold;
     for (let i = 0; i < group.count; i++) {
       game.queue.push({ type: group.type, at: t, hp: group.hp || 0 });
       t += group.gap;

@@ -546,8 +546,83 @@ function drawPillar(ctx, enemy, x, y) {
   ctx.stroke();
 }
 
+function drawCrag(ctx, enemy, x, y) {
+  ctx.fillStyle = "#3e4a3c";
+  ctx.beginPath();
+  ctx.ellipse(x, y + enemy.radius * 0.35, enemy.radius * 1.15, enemy.radius * 0.4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = enemy.color;
+  ctx.beginPath();
+  ctx.ellipse(x - enemy.radius * 0.32, y, enemy.radius * 0.52, enemy.radius * 0.38, -0.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(x + enemy.radius * 0.38, y + 2, enemy.radius * 0.46, enemy.radius * 0.34, 0.25, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#d5e2c4";
+  ctx.beginPath();
+  ctx.ellipse(x, y - enemy.radius * 0.32, enemy.radius * 0.4, enemy.radius * 0.28, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#243026";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x - 6, y - enemy.radius * 0.15);
+  ctx.lineTo(x + 2, y + enemy.radius * 0.22);
+  ctx.moveTo(x + 10, y - 2);
+  ctx.lineTo(x + 4, y + enemy.radius * 0.28);
+  ctx.stroke();
+}
+
+function drawCoil(ctx, enemy, x, y, now) {
+  ctx.strokeStyle = enemy.color;
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  const spin = now * 2.4 + enemy.id;
+  for (let i = 0; i < 20; i++) {
+    const t = i / 19;
+    const a = spin + t * Math.PI * 3.4;
+    const rad = enemy.radius * (0.22 + t * 0.9);
+    const px = x + Math.cos(a) * rad;
+    const py = y + Math.sin(a) * rad * 0.7;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  ctx.fillStyle = "#ffb15a";
+  ctx.beginPath();
+  ctx.arc(x, y, enemy.radius * 0.36, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffe14a";
+  ctx.beginPath();
+  ctx.arc(x, y, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawObelisk(ctx, enemy, x, y) {
+  const h = enemy.radius * 2.8;
+  const w = enemy.radius * 0.82;
+  const g = ctx.createLinearGradient(x, y - h, x, y + enemy.radius);
+  g.addColorStop(0, "#fff6d8");
+  g.addColorStop(0.42, enemy.color);
+  g.addColorStop(1, "#5a4630");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(x, y - h);
+  ctx.lineTo(x + w, y - h + 14);
+  ctx.lineTo(x + w * 0.92, y + enemy.radius);
+  ctx.lineTo(x - w * 0.92, y + enemy.radius);
+  ctx.lineTo(x - w, y - h + 14);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "#fff1c2";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = "#7a5a32";
+  ctx.fillRect(x - w * 1.2, y + enemy.radius - 3, w * 2.4, 6);
+}
+
 function drawEnemy(ctx, game, enemy) {
-  const bob = enemy.type === "monolith" ? 0 : Math.sin(game.time * 5 + enemy.id) * 1.2;
+  const heavy = enemy.type === "monolith" || enemy.type === "crag" || enemy.type === "obelisk";
+  const bob = heavy ? 0 : Math.sin(game.time * 5 + enemy.id) * 1.2;
   const x = enemy.x;
   const y = enemy.y + bob;
   const revealed = enemy.revealedUntil > game.time;
@@ -621,6 +696,12 @@ function drawEnemy(ctx, game, enemy) {
     drawPyre(ctx, enemy, x, y, game.time);
   } else if (enemy.type === "pillar") {
     drawPillar(ctx, enemy, x, y);
+  } else if (enemy.type === "crag") {
+    drawCrag(ctx, enemy, x, y);
+  } else if (enemy.type === "coil") {
+    drawCoil(ctx, enemy, x, y, game.time);
+  } else if (enemy.type === "obelisk") {
+    drawObelisk(ctx, enemy, x, y);
   } else if (enemy.type === "monolith") {
     const g = ctx.createLinearGradient(x, y - 30, x, y + 24);
     g.addColorStop(0, "#f4e9ff");
@@ -642,7 +723,7 @@ function drawEnemy(ctx, game, enemy) {
     ctx.fill();
   }
 
-  if (enemy.type !== "monolith" && enemy.type !== "cairn" && enemy.type !== "pyre" && enemy.type !== "pillar") {
+  if (enemy.type !== "monolith" && enemy.type !== "cairn" && enemy.type !== "pyre" && enemy.type !== "pillar" && enemy.type !== "crag" && enemy.type !== "coil" && enemy.type !== "obelisk") {
     ctx.fillStyle = coreColor(enemy);
     ctx.beginPath();
     ctx.arc(x, y, Math.max(3, enemy.radius * 0.42), 0, Math.PI * 2);

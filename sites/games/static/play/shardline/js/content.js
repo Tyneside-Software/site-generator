@@ -101,6 +101,9 @@ const ENEMIES = {
   cairn: { hp: 280, speed: 22, radius: 34, color: "#d08a45", children: ["spire"], immune: [], camo: false },
   pyre: { hp: 96, speed: 46, radius: 24, color: "#ff5a1f", children: ["cinder", "cinder", "cinder", "cinder", "cinder", "cinder", "cinder", "cinder"], immune: [], camo: false },
   pillar: { hp: 100, speed: 36, radius: 18, color: "#9ec4ff", children: ["plate", "plate"], immune: [], camo: false },
+  crag: { hp: 240, speed: 16, radius: 40, color: "#8ea384", children: ["geode", "geode", "geode"], immune: [], camo: false },
+  coil: { hp: 108, speed: 56, radius: 22, color: "#ff6a3d", children: ["cinder", "cinder", "cinder", "cinder", "cinder", "cinder"], immune: [], camo: false },
+  obelisk: { hp: 180, speed: 24, radius: 22, color: "#e4c56a", children: ["pillar", "pillar"], immune: [], camo: false },
 };
 
 const TOWERS = {
@@ -239,7 +242,7 @@ const TOWERS = {
     hotkey: "5",
     cost: 420,
     role: "One drone per fat shell.",
-    blurb: "Locks a foe inside the ring. The drone follows that foe until it pops, stays with everything that body sheds, and flies home once those descendants are gone. It will not lock a Plate or a Bulwark on its own. Up to three drones, one foe each. The finished brood bites harder. A keener drone is for one fat shell: two drones will not share it, and a body of 3200 or more takes 2 from each bolt. A poor buy against a file. It cannot see a Glimmer.",
+    blurb: "Locks a foe inside the ring. The drone follows that foe until it pops, stays with everything that body sheds, and flies home once those descendants are gone. It will not lock a Plate or a Bulwark on its own. Up to three drones, one foe each. The finished brood bites harder. A keener drone is for one fat shell: two drones will not share it, and a body of 1200 or more takes 2 from each bolt. A poor buy against a file. It cannot see a Glimmer.",
     attack: "drone",
     range: 116,
     cooldown: 0.2,
@@ -264,8 +267,10 @@ const TOWERS = {
         { name: "Barbed Sting", cost: 290, text: "A faster bite on that one body.", fx: { cooldown: 0.13 } },
         { name: "Twin Sting", cost: 560, text: "Two bolts into the body it is following.", fx: { bolts: 2, cooldown: 0.15 } },
         { name: "Deep Sting", cost: 860, text: "The two bolts come faster.", fx: { cooldown: 0.12 } },
-        // 3200 sits above the wave-76 shell and the wave-80 shell, so those still take 1. Do not lower this gate onto them.
-        { name: "Shellsting", cost: 1240, text: "Each bolt does 2 to a body of 3200 or more, fired a little faster. Anything thinner takes 1.", fx: { bolts: 2, cooldown: 0.11, thick: 2, thickAt: 3200 } },
+        // 1200 sits under the wave-72 shell and the wave-76 exam, and above the
+        // 720 shell. The finished keen drone shows the heavy bite on a fat
+        // shell. A thinner body still takes 1.
+        { name: "Shellsting", cost: 1240, text: "Each bolt does 2 to a body of 1200 or more, fired a little faster. Anything thinner takes 1.", fx: { bolts: 2, cooldown: 0.11, thick: 2, thickAt: 1200 } },
       ],
     },
   },
@@ -347,17 +352,21 @@ function latePay(n) {
 }
 
 function lateHint(kind, shape) {
-  if (shape === "pair") return "Two shells. A brood can lock each one. One keener drone cannot.";
-  if (shape === "trio") return "Three Pillars. Each sheds Plate.";
+  if (shape === "pair") return "Two shells, one after the other. A brood can lock each one. One keener drone cannot.";
+  if (shape === "trio") return "Three Pillars, spaced along the road. Each sheds Plate.";
   if (shape === "cairn") return "A slow Cairn. It sheds a Spire when it pops.";
   if (shape === "pyre") return "A Pyre pops into a crowd of Cinders.";
+  if (shape === "crag") return "A slow Crag. It sheds three Geodes, and the drone stays for them.";
+  if (shape === "brace") return "A shell and a Cairn on the road together. Two drones, two foes.";
+  if (shape === "coil") return "Two Coils, one after the other. Each drone can lock one.";
+  if (shape === "obelisk") return "An Obelisk. It sheds two Pillars.";
   if (kind === "boss" || kind === "parade") return "A thicker shell. A hive follows it. A briar holds it for the quill.";
   if (kind === "glimmers") return "More Glimmers than one beam can chew. A Beacon lets the others see.";
   if (kind === "bulwark") return "Pierce will not crack a Bulwark. A hotter kiln will.";
   if (kind === "plates") return "A longer plate file. A hotter blast cracks more of it.";
-  if (kind === "rush") return "A fast file. Quicker pots catch more of it.";
+  if (kind === "rush") return "A fast file, then a second beat of it.";
   if (kind === "file") return "A spaced file. A wider burn finishes what the pot missed.";
-  if (kind === "mixed") return "Plates, Glimmers, and a fast file.";
+  if (kind === "mixed") return "Plates, then Glimmers, then a fast file.";
   return "";
 }
 
@@ -392,21 +401,56 @@ function examWave(n) {
   return null;
 }
 
-// From wave 48 the big body changes shape, about every eight waves and never
-// more than ten apart. Same guns: nothing here is immune or hidden. A pair and
-// a trio are several shells. A Cairn is one slow chunk. A Pyre sheds a crowd.
-// Waves 40, 80, and 200 stay a single Monolith so the measured shells keep
-// their seat.
-const BIG_SHAPES = ["shell", "pair", "cairn", "pyre", "trio"];
+// From wave 48 the big body changes shape. Same guns: nothing here is immune
+// or hidden. A pair, a coil, a brace, and a trio put more than one lockable
+// body on the road, spaced so two drones each have a foe. A Cairn, a Crag,
+// and an Obelisk are one slow chunk. A Pyre sheds a crowd. Waves 40, 80, and
+// 200 stay a single Monolith so the measured shells keep their seat.
+const BIG_SHAPES = ["shell", "pair", "cairn", "pyre", "trio", "crag", "brace", "coil", "obelisk"];
 
 function shellGroups(n, scale, salt) {
   const hp = snapThick(lateBossHp(n) * scale);
-  const shape = n < 48 || n === 200 ? "shell" : BIG_SHAPES[(Math.floor(n / 8) + (salt || 0)) % BIG_SHAPES.length];
-  if (shape === "pair") return { shape, groups: [{ type: "monolith", count: 2, gap: 1.6, hp: snapThick(hp * 0.55) }] };
-  if (shape === "trio") return { shape, groups: [{ type: "pillar", count: 3, gap: 1.1, hp: snapThick(hp * 0.34) }] };
+  const shape = n < 48 || n === 80 || n === 200 ? "shell" : BIG_SHAPES[(Math.floor(n / 8) + (salt || 0)) % BIG_SHAPES.length];
+  if (shape === "pair") return { shape, groups: [{ type: "monolith", count: 2, gap: 5, hp: snapThick(hp * 0.58) }] };
+  if (shape === "trio") return { shape, groups: [{ type: "pillar", count: 3, gap: 4.2, hp: snapThick(hp * 0.32) }] };
   if (shape === "cairn") return { shape, groups: [{ type: "cairn", count: 1, gap: 0.5, hp: hp }] };
   if (shape === "pyre") return { shape, groups: [{ type: "pyre", count: 1, gap: 0.5, hp: hp }] };
+  if (shape === "crag") return { shape, groups: [{ type: "crag", count: 1, gap: 0.5, hp: hp }] };
+  if (shape === "coil") return { shape, groups: [{ type: "coil", count: 2, gap: 4.4, hp: snapThick(hp * 0.5) }] };
+  if (shape === "obelisk") return { shape, groups: [{ type: "obelisk", count: 1, gap: 0.5, hp: hp }] };
+  if (shape === "brace") {
+    return {
+      shape,
+      groups: [
+        { type: "monolith", count: 1, gap: 0.5, hp: snapThick(hp * 0.58) },
+        { type: "cairn", count: 1, gap: 0.5, hp: snapThick(hp * 0.62), hold: 5.6 },
+      ],
+    };
+  }
   return { shape: "shell", groups: [{ type: "monolith", count: 1, gap: 0.5, hp: hp }] };
+}
+
+function lateHold(step) {
+  return Math.round((5 + Math.min(step, 160) * 0.012) * 10) / 10;
+}
+
+// A file of six or more arrives as two beats. A shorter one stays one pack,
+// and a lead holds the road quiet before it.
+function pushStream(groups, type, count, gap, lead) {
+  if (count <= 0) return;
+  const beat = count >= 6 ? Math.ceil(count / 2) : count;
+  const first = { type: type, count: beat, gap: gap };
+  if (lead) first.hold = lead;
+  groups.push(first);
+  if (count > beat) groups.push({ type: type, count: count - beat, gap: gap, hold: 5.4 });
+}
+
+function takeShell(groups, shell, lead) {
+  for (let i = 0; i < shell.groups.length; i++) {
+    const group = shell.groups[i];
+    if (i === 0 && lead) group.hold = (group.hold || 0) + lead;
+    groups.push(group);
+  }
 }
 
 function generatedWave(n) {
@@ -419,48 +463,58 @@ function generatedWave(n) {
   // Through wave 200 the caps keep a swarm from outrunning the charted defence.
   // Past the chart the same slope continues with no ceiling.
   const count = (base, per, cap) => lateCount(base, step, per, n > 200 ? 1000000 : cap);
+  const hold = lateHold(step);
   if (kind === "rush") {
-    groups.push({ type: "cinder", count: count(12, 0.38, 80), gap: lateGap(0.36 - step * 0.001, 0.16) });
-    if (step > 24) groups.push({ type: "plate", count: count(2, 0.04, 14), gap: 0.55 });
+    pushStream(groups, "cinder", count(12, 0.38, 80), lateGap(0.5 - step * 0.0004, 0.34), 0);
+    if (step > 24) pushStream(groups, "plate", count(2, 0.04, 14), 0.7, hold);
   } else if (kind === "plates") {
-    groups.push({ type: "plate", count: count(8, 0.16, 40), gap: lateGap(0.34 - step * 0.0006, 0.2) });
-    groups.push({ type: "flare", count: count(6, 0.08, 24), gap: 0.3 });
+    pushStream(groups, "plate", count(8, 0.16, 40), lateGap(0.55 - step * 0.0004, 0.4), 0);
+    pushStream(groups, "flare", count(6, 0.08, 24), 0.48, hold);
   } else if (kind === "glimmers") {
-    groups.push({ type: "glimmer", count: count(8, 0.22, 48), gap: lateGap(0.36 - step * 0.0007, 0.18) });
-    groups.push({ type: "cinder", count: count(6, 0.1, 28), gap: 0.32 });
+    pushStream(groups, "glimmer", count(8, 0.22, 48), lateGap(0.5 - step * 0.0004, 0.36), 0);
+    pushStream(groups, "cinder", count(6, 0.1, 28), 0.46, hold);
   } else if (kind === "boss") {
+    const sparkN = count(6, 0.06, 20);
+    const leadSparks = Math.max(3, Math.round(sparkN * 0.45));
+    pushStream(groups, "spark", leadSparks, 0.46, 0);
     const shell = shellGroups(n, 1, 0);
     shape = shell.shape;
-    for (let i = 0; i < shell.groups.length; i++) groups.push(shell.groups[i]);
-    groups.push({ type: "plate", count: count(2, 0.04, 10), gap: 0.7 });
-    groups.push({ type: "spark", count: count(6, 0.06, 20), gap: 0.28 });
+    takeShell(groups, shell, hold);
+    pushStream(groups, "plate", count(2, 0.04, 10), 0.72, hold);
+    pushStream(groups, "spark", sparkN - leadSparks, 0.44, Math.round(hold * 0.7 * 10) / 10);
   } else if (kind === "file") {
-    groups.push({ type: "cinder", count: count(10, 0.28, 60), gap: lateGap(0.5 - step * 0.0008, 0.28) });
-    groups.push({ type: "flare", count: count(6, 0.06, 20), gap: 0.4 });
+    pushStream(groups, "cinder", count(10, 0.28, 60), lateGap(0.62 - step * 0.0005, 0.4), 0);
+    pushStream(groups, "flare", count(6, 0.06, 20), 0.5, hold);
   } else if (kind === "mixed") {
-    groups.push({ type: "plate", count: count(4, 0.07, 18), gap: 0.46 });
-    groups.push({ type: "glimmer", count: count(6, 0.09, 28), gap: 0.34 });
-    groups.push({ type: "cinder", count: count(5, 0.08, 24), gap: 0.3 });
+    pushStream(groups, "plate", count(4, 0.07, 18), 0.58, 0);
+    pushStream(groups, "glimmer", count(6, 0.09, 28), 0.48, hold);
+    pushStream(groups, "cinder", count(5, 0.08, 24), 0.44, hold);
     if (step >= 40) {
       const shell = shellGroups(n, 0.62, 1);
       shape = shell.shape;
-      for (let i = 0; i < shell.groups.length; i++) groups.push(shell.groups[i]);
+      takeShell(groups, shell, hold);
     }
   } else if (kind === "bulwark") {
-    groups.push({
-      type: "bulwark",
-      count: count(4, 0.05, 12),
-      gap: lateGap(0.42 - step * 0.0005, 0.24),
-      hp: lateBulwarkHp(n),
-    });
-    groups.push({ type: "cinder", count: count(4, 0.06, 16), gap: 0.34 });
+    const wall = count(4, 0.05, 12);
+    const wallGap = lateGap(0.62 - step * 0.0004, 0.42);
+    const wallHp = lateBulwarkHp(n);
+    const wallBeat = wall >= 6 ? Math.ceil(wall / 2) : wall;
+    groups.push({ type: "bulwark", count: wallBeat, gap: wallGap, hp: wallHp });
+    if (wall > wallBeat) groups.push({ type: "bulwark", count: wall - wallBeat, gap: wallGap, hp: wallHp, hold: 5.4 });
+    pushStream(groups, "cinder", count(4, 0.06, 16), 0.48, hold);
   } else {
+    pushStream(groups, "cinder", count(4, 0.05, 16), 0.46, 0);
     const shell = shellGroups(n, 1.12, 2);
     shape = shell.shape;
-    for (let i = 0; i < shell.groups.length; i++) groups.push(shell.groups[i]);
-    groups.push({ type: "bulwark", count: count(2, 0.025, 6), gap: 0.6, hp: Math.round(lateBulwarkHp(n) * 0.85) });
-    groups.push({ type: "glimmer", count: count(6, 0.07, 22), gap: 0.36 });
-    groups.push({ type: "cinder", count: count(4, 0.05, 16), gap: 0.32 });
+    takeShell(groups, shell, hold);
+    groups.push({
+      type: "bulwark",
+      count: count(2, 0.025, 6),
+      gap: 0.85,
+      hp: Math.round(lateBulwarkHp(n) * 0.85),
+      hold: hold,
+    });
+    pushStream(groups, "glimmer", count(6, 0.07, 22), 0.5, hold);
   }
   let hint = lateHint(kind, shape);
   if (n === 200) hint = "The last charted shell. Beyond this, here be dragons.";

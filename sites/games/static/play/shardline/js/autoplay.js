@@ -161,11 +161,11 @@ function nextCount(game, type) {
 }
 
 function nextNeedsKiln(game) {
-  return nextCount(game, "plate") + nextCount(game, "bulwark") + nextCount(game, "cinder") + nextCount(game, "geode") + nextCount(game, "spire") + nextCount(game, "monolith") > 0;
+  return nextCount(game, "plate") + nextCount(game, "bulwark") + nextCount(game, "cinder") + nextCount(game, "geode") + nextCount(game, "spire") + nextCount(game, "monolith") + nextCount(game, "cairn") + nextCount(game, "pyre") + nextCount(game, "pillar") + nextCount(game, "crag") + nextCount(game, "coil") + nextCount(game, "obelisk") > 0;
 }
 
 function nextThick(game) {
-  return nextCount(game, "geode") + nextCount(game, "spire") + nextCount(game, "monolith") > 0;
+  return nextCount(game, "geode") + nextCount(game, "spire") + nextCount(game, "monolith") + nextCount(game, "cairn") + nextCount(game, "pyre") + nextCount(game, "pillar") + nextCount(game, "crag") + nextCount(game, "coil") + nextCount(game, "obelisk") > 0;
 }
 
 function raiseKilns(game) {
