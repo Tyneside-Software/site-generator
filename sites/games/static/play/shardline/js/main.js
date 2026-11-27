@@ -164,6 +164,7 @@ function gemColor(kind) {
   if (kind === "quill") return "#39ff14";
   if (kind === "kiln") return "#ff9f1c";
   if (kind === "prism") return "#c084fc";
+  if (kind === "hive") return "#5ce1ff";
   return "#b8ffb8";
 }
 
@@ -440,9 +441,11 @@ function towerFacts(spec) {
   }
   if (spec.splash) bits.push("splash " + spec.splash);
   if (spec.pierce > 1) bits.push("pierce " + spec.pierce);
+  if (spec.drones) bits.push(spec.drones + (spec.drones === 1 ? " drone" : " drones"));
   if (spec.sees) bits.push("sees Glimmer");
   else bits.push("blind to Glimmer");
-  if (spec.damageType === "pierce") bits.push("shatters on Plate");
+  if (spec.attack === "drone") bits.push("will not lock Plate");
+  else if (spec.damageType === "pierce") bits.push("shatters on Plate");
   else if (spec.damageType === "blast") bits.push("cracks Plate");
   return bits.join(" · ");
 }
@@ -462,6 +465,7 @@ function describeStats(stats) {
   if (stats.reveal) bits.push("reveals Glimmer");
   if (stats.root) bits.push("pins the strongest");
   if (stats.slowDur > 0.5) bits.push("slow lingers");
+  if (stats.drones) bits.push(stats.drones + (stats.drones === 1 ? " drone" : " drones"));
   if (stats.bolts > 1) bits.push(stats.bolts + " bolts");
   if (stats.thick > stats.damage) bits.push(stats.thick + " vs a thick body");
   return bits.join(" · ");
@@ -690,6 +694,7 @@ function onKey(event) {
   else if (event.key === "2") chooseTower("kiln");
   else if (event.key === "3") chooseTower("prism");
   else if (event.key === "4") chooseTower("briar");
+  else if (event.key === "5") chooseTower("hive");
   else if (event.key === "Escape") {
     view.ghost = null;
     game.selected = null;
@@ -854,7 +859,7 @@ function stageBattle() {
   running = true;
   overlay.hidden = true;
   game.gold = 4000;
-  const kinds = ["quill", "kiln", "prism", "briar"];
+  const kinds = ["quill", "kiln", "prism", "briar", "hive"];
   for (const kind of kinds) {
     const tile = bestTiles(game, TOWERS[kind].range, 1)[0];
     if (tile) placeTower(game, kind, tile.c, tile.r);

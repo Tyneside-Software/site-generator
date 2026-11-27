@@ -365,6 +365,57 @@ function drawBriarTethers(ctx, game) {
   ctx.restore();
 }
 
+function drawHive(ctx, tower, stats, now) {
+  ctx.save();
+  ctx.translate(tower.x, tower.y);
+  ctx.fillStyle = "#071018";
+  ctx.strokeStyle = "#5ce1ff";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const a = (Math.PI / 3) * i - Math.PI / 6;
+    const px = Math.cos(a) * 13;
+    const py = Math.sin(a) * 13;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#5ce1ff";
+  ctx.beginPath();
+  ctx.arc(0, 0, 3.2 + Math.sin((now || 0) * 4 + tower.id) * 0.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  if (!tower.drones) drawDroneBody(ctx, tower.x, tower.y - 22, 1, 0);
+}
+
+function drawDroneBody(ctx, x, y, fx, fy) {
+  const ang = Math.atan2(fy || 0, fx || 1);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(ang);
+  ctx.fillStyle = "#041018";
+  ctx.strokeStyle = "#5ce1ff";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(8, 0);
+  ctx.lineTo(-6, 4.5);
+  ctx.lineTo(-3, 0);
+  ctx.lineTo(-6, -4.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawDrones(ctx, game) {
+  for (const tower of game.towers) {
+    if (tower.kind !== "hive" || !tower.drones) continue;
+    for (const drone of tower.drones) drawDroneBody(ctx, drone.x, drone.y, drone.fx, drone.fy);
+  }
+}
+
 function drawBriar(ctx, tower, stats, now) {
   const sway = Math.sin((now || 0) * 3 + tower.id) * 0.12;
   ctx.save();
@@ -399,6 +450,7 @@ function drawTower(ctx, game, tower) {
   if (tower.kind === "quill") drawQuill(ctx, tower, stats);
   else if (tower.kind === "kiln") drawKiln(ctx, tower, stats, game.time);
   else if (tower.kind === "prism") drawPrism(ctx, tower, stats, game.time);
+  else if (tower.kind === "hive") drawHive(ctx, tower, stats, game.time);
   else drawBriar(ctx, tower, stats, game.time);
 
   const rank = tower.rankA + tower.rankB;
@@ -647,6 +699,7 @@ function draw(ctx, game, view) {
 
   const ordered = game.enemies.filter((e) => e.alive).sort((a, b) => a.dist - b.dist);
   for (const enemy of ordered) drawEnemy(ctx, game, enemy);
+  drawDrones(ctx, game);
   drawBriarTethers(ctx, game);
   drawBriarLashes(ctx, game);
   drawShots(ctx, game);

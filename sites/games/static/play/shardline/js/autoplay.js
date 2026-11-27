@@ -15,6 +15,9 @@ function stationFor(kind, index) {
     kiln: [0.34, 0.88, 0.62],
     prism: [0.28, 0.7],
     briar: [0.54, 0.8],
+    // Both hives sit on the far fold. An earlier lock escorts the shell
+    // through the middle and the later guns never see it.
+    hive: [0.86, 0.94],
   };
   const list = table[kind] || [0.4];
   return list[Math.min(index, list.length - 1)];
@@ -68,7 +71,7 @@ function rankedTiles(game, range) {
 }
 
 function countKinds(game) {
-  const have = { quill: 0, kiln: 0, prism: 0, briar: 0 };
+  const have = { quill: 0, kiln: 0, prism: 0, briar: 0, hive: 0 };
   for (const tower of game.towers) have[tower.kind] += 1;
   return have;
 }
@@ -245,6 +248,12 @@ function freshPath(game, tower) {
     if (tower.rankA === 0 && tower.rankB === 0 && lances < 1) return "A";
     return "B";
   }
+  if (tower.kind === "hive") {
+    let keen = 0;
+    for (const other of game.towers) if (other !== tower && other.kind === "hive" && other.rankB > 0) keen += 1;
+    if (tower.rankA === 0 && tower.rankB === 0 && keen < 1) return "B";
+    return "A";
+  }
   let clings = 0;
   for (const other of game.towers) if (other !== tower && other.kind === "briar" && other.rankB > 0) clings += 1;
   if (tower.rankA === 0 && tower.rankB === 0 && clings < 1) return "B";
@@ -340,6 +349,22 @@ function ensureSibling(game, allow) {
   return false;
 }
 
+// One keener drone for the single shell, then a brood for several shells.
+// Both sit on the later road. The lesson buyer never reaches this.
+function ensureHive(game, allow) {
+  if (!allow.hive) return false;
+  const hives = game.towers.filter((tower) => tower.kind === "hive");
+  const unranked = (tower) => tower.rankA === 0 && tower.rankB === 0;
+  if (hives.some(unranked)) return false;
+  if (!hives.some((tower) => tower.rankB > 0)) {
+    return buyKind(game, "hive", 0.86, true) || buyKind(game, "hive", 0.9, true) || buyKind(game, "hive", 0.82, true);
+  }
+  if (!hives.some((tower) => tower.rankA > 0)) {
+    return buyKind(game, "hive", 0.94, true) || buyKind(game, "hive", 0.9, true) || buyKind(game, "hive", 0.84, true);
+  }
+  return false;
+}
+
 // Once the practised set is at rank 5, keep spending. Finish the towers already
 // down, field the sibling path of each tower, pair a briar with each heavy
 // quill, then fill the least-watched stretch.
@@ -347,6 +372,7 @@ function reinforce(game, allow) {
   if (!placeSpread || game.wave < 20 || maxRank <= 2 || !coreReady(game)) return false;
   if (raiseOwned(game, allow)) return true;
   if (ensureSibling(game, allow)) return true;
+  if (ensureHive(game, allow)) return true;
   if (partnerBriar(game, allow)) return true;
   return placeOnBare(game, allow);
 }
@@ -452,7 +478,7 @@ function climb(game, allow) {
 // Returns true when gold was spent.
 function autoAct(game, allow) {
   if (!buildingOpen(game)) return false;
-  const use = allow || { quill: true, kiln: true, prism: true, briar: true };
+  const use = allow || { quill: true, kiln: true, prism: true, briar: true, hive: true };
   const climbing = game.wave >= 20 && maxRank > 2 && climb(game, use);
   const bought = climbing || spendPlan(game, use) || reinforce(game, use);
   if (!bought && buildingOpen(game)) callWave(game);

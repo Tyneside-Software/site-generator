@@ -1,6 +1,6 @@
 # Shardline
 
-A browser tower defence. Four roads, four towers, and a road that does not end. The opening screen asks which road to hold.
+A browser tower defence. Four roads, five towers, and a road that does not end. The opening screen asks which road to hold.
 
 Open `index.html` in Chrome, Edge, or Firefox. The game is static files: no build, no server. If a browser refuses the scripts from a `file://` address, run a local server in this folder:
 
@@ -18,10 +18,11 @@ You have 50 lives and 650 gold. Enemies walk the road. Anything that leaves the 
 - **Kiln** — cracks Plate. A hot pot deletes a thick clump. A volley of small pots steps along a spaced file. It cannot see Glimmer.
 - **Prism** — the only tower that sees Glimmer. One path is the hard beam for a single body. The other reaches further, and Beacon shows Glimmer to every other tower. Magic cracks Plate.
 - **Briar** — the partner for a short quill. A root holds one thick body still. A clinging slow keeps a whole file walking slowly. The prick is light and will not crack Plate.
+- **Hive** — a drone hub for one fat shell. The ring only locks. The drone follows that foe until it pops, biting like a quill, then flies home before the next lock. One path adds drones. The other makes the single drone keener. It is a poor buy against a file, it will not lock Plate or Bulwark, and it cannot see Glimmer.
 
 Each tower has two upgrade paths and five ranks. Buying one path locks the other. The later ranks are how a tower keeps up, so the verge does not have to fill with base towers. Sell returns the full cost.
 
-Building happens before the round. Pick a tower and a card on the left of the board says what it does. Space sends the wave, and from then until the road is clear there is nothing to click: the towers play it out. Gold from that wave is spent in the next quiet. If the gate breaks, replay returns to the quiet before that wave, with the towers, gold, and lives from the moment it was sent. A tower can stand on any grass cell whose centre is off the road. X changes speed. 1–4 pick a tower. Esc cancels.
+Building happens before the round. Pick a tower and a card on the left of the board says what it does. Space sends the wave, and from then until the road is clear there is nothing to click: the towers play it out. Gold from that wave is spent in the next quiet. If the gate breaks, replay returns to the quiet before that wave, with the towers, gold, and lives from the moment it was sent. A tower can stand on any grass cell whose centre is off the road. X changes speed. 1–5 pick a tower. Esc cancels.
 
 Autoplay watches a practised defence. On the opening screen, Watch this road starts the road under the pointer. During a run, the Autoplay button (or A) takes the quiet: it places and upgrades, then sends. It begins at 2×. Turn it off to take the road back. Pause and the speed button still work.
 

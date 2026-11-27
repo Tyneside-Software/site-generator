@@ -229,9 +229,43 @@ const TOWERS = {
       ],
     },
   },
+  hive: {
+    name: "Hive",
+    hotkey: "5",
+    cost: 420,
+    role: "A drone follows one fat shell.",
+    blurb: "Locks a foe inside the ring. The drone follows that foe until it pops, biting like a quill, then flies home before it can lock again. One path sends more drones. The other makes the one drone keener. It is the weapon for a fat shell, and a poor buy against a file. It will not lock a Plate or a Bulwark, and it cannot see a Glimmer.",
+    attack: "drone",
+    range: 116,
+    cooldown: 0.2,
+    damage: 1,
+    pierce: 1,
+    shotSpeed: 560,
+    damageType: "pierce",
+    sees: false,
+    bolts: 1,
+    drones: 1,
+    droneSpeed: 220,
+    upgrades: {
+      A: [
+        { name: "Second Drone", cost: 180, text: "A second drone. Each locks its own foe.", fx: { drones: 2 } },
+        { name: "Twin Tempo", cost: 260, text: "Those two bite a little sooner.", fx: { cooldown: 0.16 } },
+        { name: "Third Drone", cost: 460, text: "Three drones out. Still one foe each.", fx: { drones: 3 } },
+        { name: "Fourth Drone", cost: 740, text: "Four drones. A file of shells, not a file of sparks.", fx: { drones: 4 } },
+        { name: "Brood", cost: 1080, text: "Five drones. Each still flies home before the next lock.", fx: { drones: 5, cooldown: 0.15 } },
+      ],
+      B: [
+        { name: "Keen Sting", cost: 170, text: "The one drone bites sooner, then still flies home.", fx: { cooldown: 0.16 } },
+        { name: "Barbed Sting", cost: 290, text: "A faster bite on that one body.", fx: { cooldown: 0.13 } },
+        { name: "Twin Sting", cost: 560, text: "Two bolts into the body it is following.", fx: { bolts: 2, cooldown: 0.15 } },
+        { name: "Deep Sting", cost: 860, text: "The two bolts come sooner.", fx: { cooldown: 0.12 } },
+        { name: "Shellsting", cost: 1240, text: "Two quick bolts into the one shell it followed.", fx: { bolts: 2, cooldown: 0.11 } },
+      ],
+    },
+  },
 };
 
-const TOWER_ORDER = ["quill", "kiln", "prism", "briar"];
+const TOWER_ORDER = ["quill", "kiln", "prism", "briar", "hive"];
 
 // The first twenty waves are authored. Popping pays 1 gold per hit point, and a
 // cleared wave also pays `pay`. The file before the first Plate, and the file
@@ -301,7 +335,7 @@ function latePay(n) {
 }
 
 function lateHint(kind) {
-  if (kind === "boss" || kind === "parade") return "A thicker shell. A heavy quill chews it. A briar holds it.";
+  if (kind === "boss" || kind === "parade") return "A thicker shell. A hive follows it. A briar holds it for the quill.";
   if (kind === "glimmers") return "More Glimmers than one beam can chew. A Beacon lets the others see.";
   if (kind === "bulwark") return "Pierce will not crack a Bulwark. A hotter kiln will.";
   if (kind === "plates") return "A longer plate file. A hotter blast cracks more of it.";

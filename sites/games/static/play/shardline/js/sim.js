@@ -66,6 +66,8 @@ function statsFor(tower) {
     rootCd: base.rootCd || 3.3,
     aura: base.aura || base.cooldown,
     thick: base.thick || 0,
+    drones: base.drones || 0,
+    droneSpeed: base.droneSpeed || 0,
   };
   const chosen = tower.rankA > 0 ? "A" : tower.rankB > 0 ? "B" : null;
   const rank = chosen === "A" ? tower.rankA : chosen === "B" ? tower.rankB : 0;
@@ -125,12 +127,14 @@ function placeTower(game, kind, col, row) {
     rankA: 0,
     rankB: 0,
     invested: spec.cost,
-    targeting: "first",
+    targeting: kind === "hive" ? "strong" : "first",
     cooldown: 0.15,
     aura: 0,
     rootCd: 1.2,
     fired: -10,
+    drones: [],
   };
+  if (kind === "hive") ensureDrones(game, tower);
   game.towers.push(tower);
   game.occupied.add(cellKey(col, row));
   game.selected = tower.id;
@@ -156,6 +160,7 @@ function upgradeTower(game, id, path) {
   if (path === "A") tower.rankA += 1;
   else tower.rankB += 1;
   tower.fired = game.time;
+  if (tower.kind === "hive") ensureDrones(game, tower);
   pushEvent(game, { type: "upgrade" });
   return true;
 }
@@ -322,6 +327,13 @@ function inRange(tower, enemy, range) {
   return Math.hypot(enemy.x - tower.x, enemy.y - tower.y) <= range + enemy.radius * 0.25;
 }
 
+function targetKey(tower, enemy) {
+  if (tower.targeting === "last") return -enemy.dist;
+  if (tower.targeting === "close") return -Math.hypot(enemy.x - tower.x, enemy.y - tower.y);
+  if (tower.targeting === "strong") return enemyRbe(enemy) * 1000 + enemy.dist;
+  return enemy.dist;
+}
+
 function pickTarget(game, tower, stats) {
   let best = null;
   let bestKey = 0;
@@ -329,11 +341,7 @@ function pickTarget(game, tower, stats) {
     if (!enemy.alive || !onField(enemy)) continue;
     if (!visible(game, enemy, stats.sees)) continue;
     if (!inRange(tower, enemy, stats.range)) continue;
-    let key;
-    if (tower.targeting === "last") key = -enemy.dist;
-    else if (tower.targeting === "close") key = -Math.hypot(enemy.x - tower.x, enemy.y - tower.y);
-    else if (tower.targeting === "strong") key = enemyRbe(enemy) * 1000 + enemy.dist;
-    else key = enemy.dist;
+    const key = targetKey(tower, enemy);
     if (!best || key > bestKey) {
       best = enemy;
       bestKey = key;
@@ -342,48 +350,56 @@ function pickTarget(game, tower, stats) {
   return best;
 }
 
-function aimAt(game, tower, enemy, shotSpeed) {
-  const dist = Math.max(1, Math.hypot(enemy.x - tower.x, enemy.y - tower.y));
+function aimAt(game, tower, enemy, shotSpeed, origin) {
+  const ox = origin ? origin.x : tower.x;
+  const oy = origin ? origin.y : tower.y;
+  const dist = Math.max(1, Math.hypot(enemy.x - ox, enemy.y - oy));
   const lead = Math.min(0.55, dist / shotSpeed);
   const ahead = pointAt(game.path, enemy.dist + enemy.speed * speedMul(enemy, game.time) * lead);
   return ahead;
+}
+
+function launchBolts(game, tower, stats, target, x, y, from) {
+  const ox = from ? from.x : x;
+  const oy = from ? from.y : y;
+  const aim = aimAt(game, tower, target, stats.shotSpeed, { x: ox, y: oy });
+  const dx = aim.x - ox;
+  const dy = aim.y - oy;
+  const len = Math.max(1, Math.hypot(dx, dy));
+  const nx = -dy / len;
+  const ny = dx / len;
+  const gap = stats.bolts > 2 ? 6 : 12;
+  for (let i = 0; i < stats.bolts; i++) {
+    const off = (i - (stats.bolts - 1) / 2) * gap;
+    const tx = aim.x + nx * off;
+    const ty = aim.y + ny * off;
+    const vx = tx - ox;
+    const vy = ty - oy;
+    const vlen = Math.max(1, Math.hypot(vx, vy));
+    game.shots.push({
+      kind: "bolt",
+      x: x,
+      y: y,
+      vx: (vx / vlen) * stats.shotSpeed,
+      vy: (vy / vlen) * stats.shotSpeed,
+      damage: stats.damage,
+      damageType: stats.damageType,
+      pierce: stats.pierce,
+      thick: stats.thick || 0,
+      sees: stats.sees,
+      hit: {},
+      alive: true,
+      life: 1.4,
+    });
+  }
+  pushEvent(game, { type: "shoot", kind: "bolt" });
 }
 
 function fire(game, tower, stats, target) {
   tower.fired = game.time;
   tower.cooldown = stats.cooldown;
   if (stats.attack === "bolt") {
-    const aim = aimAt(game, tower, target, stats.shotSpeed);
-    const dx = aim.x - tower.x;
-    const dy = aim.y - tower.y;
-    const len = Math.max(1, Math.hypot(dx, dy));
-    const nx = -dy / len;
-    const ny = dx / len;
-    const gap = stats.bolts > 2 ? 6 : 12;
-    for (let i = 0; i < stats.bolts; i++) {
-      const off = (i - (stats.bolts - 1) / 2) * gap;
-      const tx = aim.x + nx * off;
-      const ty = aim.y + ny * off;
-      const vx = tx - tower.x;
-      const vy = ty - tower.y;
-      const vlen = Math.max(1, Math.hypot(vx, vy));
-      game.shots.push({
-        kind: "bolt",
-        x: tower.x,
-        y: tower.y - 8,
-        vx: (vx / vlen) * stats.shotSpeed,
-        vy: (vy / vlen) * stats.shotSpeed,
-        damage: stats.damage,
-        damageType: stats.damageType,
-        pierce: stats.pierce,
-        thick: stats.thick || 0,
-        sees: stats.sees,
-        hit: {},
-        alive: true,
-        life: 1.4,
-      });
-    }
-    pushEvent(game, { type: "shoot", kind: "bolt" });
+    launchBolts(game, tower, stats, target, tower.x, tower.y - 8, tower);
     return;
   }
   if (stats.attack === "bomb") {
@@ -468,7 +484,272 @@ function cloneTower(tower) {
     aura: tower.aura,
     rootCd: tower.rootCd,
     fired: tower.fired,
+    drones: (tower.drones || []).map((drone) => ({
+      id: drone.id,
+      x: drone.x,
+      y: drone.y,
+      fx: drone.fx,
+      fy: drone.fy,
+      state: drone.state,
+      targetId: drone.targetId,
+      cooldown: drone.cooldown,
+    })),
   };
+}
+
+// A drone parks on the grass side of the hub, away from the nearest road.
+function droneHome(game, tower, index, count) {
+  let nx = 0;
+  let ny = -1;
+  let best = Infinity;
+  const samples = game.samples || [];
+  for (let i = 0; i < samples.length; i++) {
+    const sample = samples[i];
+    const dx = tower.x - sample.x;
+    const dy = tower.y - sample.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < best && dist > 0.5) {
+      best = dist;
+      nx = dx / dist;
+      ny = dy / dist;
+    }
+  }
+  const alongX = -ny;
+  const alongY = nx;
+  const spread = (index - (count - 1) / 2) * 13;
+  const out = count > 1 ? 16 : 10;
+  return {
+    x: tower.x + nx * out + alongX * spread,
+    y: tower.y + ny * out + alongY * spread,
+  };
+}
+
+function ensureDrones(game, tower) {
+  const stats = statsFor(tower);
+  if (!tower.drones) tower.drones = [];
+  const want = stats.drones || 1;
+  while (tower.drones.length < want) {
+    const home = droneHome(game, tower, tower.drones.length, want);
+    tower.drones.push({
+      id: tower.drones.length + 1,
+      x: home.x,
+      y: home.y,
+      fx: nxOf(home, tower),
+      fy: nyOf(home, tower),
+      state: "idle",
+      targetId: 0,
+      cooldown: 0.1 + tower.drones.length * 0.05,
+    });
+  }
+}
+
+function nxOf(home, tower) {
+  const dx = home.x - tower.x;
+  const dy = home.y - tower.y;
+  const dist = Math.hypot(dx, dy);
+  return dist > 0.5 ? dx / dist : 1;
+}
+
+function nyOf(home, tower) {
+  const dx = home.x - tower.x;
+  const dy = home.y - tower.y;
+  const dist = Math.hypot(dx, dy);
+  return dist > 0.5 ? dy / dist : 0;
+}
+
+function enemyById(game, id) {
+  if (!id) return null;
+  for (const enemy of game.enemies) if (enemy.alive && enemy.id === id) return enemy;
+  return null;
+}
+
+function flyToward(drone, x, y, speed, dt) {
+  const dx = x - drone.x;
+  const dy = y - drone.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist < 1.5 || dist <= speed * dt) {
+    drone.x = x;
+    drone.y = y;
+    if (dist > 0.5) {
+      drone.fx = dx / dist;
+      drone.fy = dy / dist;
+    }
+    return true;
+  }
+  drone.fx = dx / dist;
+  drone.fy = dy / dist;
+  drone.x += drone.fx * speed * dt;
+  drone.y += drone.fy * speed * dt;
+  return false;
+}
+
+function nearestRoad(game, x, y) {
+  let best = Infinity;
+  let rx = 0;
+  let ry = -1;
+  const samples = game.samples;
+  for (let i = 0; i < samples.length; i++) {
+    const sample = samples[i];
+    const dx = x - sample.x;
+    const dy = y - sample.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < best) {
+      best = dist;
+      if (dist > 0.5) {
+        rx = dx / dist;
+        ry = dy / dist;
+      }
+    }
+  }
+  return { dist: best, x: rx, y: ry };
+}
+
+// Chasing stays off the verge. One shove can land on the next bend, so it
+// repeats. The flight home does not use this and may cross the road.
+function shoveOffRoad(game, x, y) {
+  let px = x;
+  let py = y;
+  for (let n = 0; n < 3; n++) {
+    const road = nearestRoad(game, px, py);
+    if (road.dist >= 50) break;
+    const push = 50 - road.dist + 0.5;
+    px += road.x * push;
+    py += road.y * push;
+  }
+  return { x: px, y: py };
+}
+
+function flyClear(game, drone, x, y, speed, dt) {
+  const dx = x - drone.x;
+  const dy = y - drone.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist < 1.5) {
+    const parked = shoveOffRoad(game, x, y);
+    drone.x = parked.x;
+    drone.y = parked.y;
+    return true;
+  }
+  const step = Math.min(dist, speed * dt);
+  const moved = shoveOffRoad(game, drone.x + (dx / dist) * step, drone.y + (dy / dist) * step);
+  const mx = moved.x - drone.x;
+  const my = moved.y - drone.y;
+  const span = Math.hypot(mx, my);
+  if (span > 0.01) {
+    drone.fx = mx / span;
+    drone.fy = my / span;
+  }
+  drone.x = moved.x;
+  drone.y = moved.y;
+  return false;
+}
+
+function pushOffRoad(game, spot) {
+  const clear = shoveOffRoad(game, spot.x, spot.y);
+  spot.x = clear.x;
+  spot.y = clear.y;
+  return spot;
+}
+
+// Hover beside the foe, off the road. The side already occupied wins a tie,
+// so the drone does not flicker across the track. The straight flight home
+// is allowed to cross.
+function dronePerch(game, enemy, drone) {
+  const ux = enemy.dx || 1;
+  const uy = enemy.dy || 0;
+  const span = Math.hypot(ux, uy) || 1;
+  const tx = ux / span;
+  const ty = uy / span;
+  const gap = 68;
+  const back = 24;
+  const sides = [-1, 1].map((sign) => ({
+    x: enemy.x - ty * sign * gap - tx * back,
+    y: enemy.y + tx * sign * gap - ty * back,
+  }));
+  let best = sides[0];
+  let bestScore = -Infinity;
+  for (const spot of sides) {
+    let clear = Infinity;
+    const samples = game.samples;
+    for (let i = 0; i < samples.length; i++) {
+      const along = Math.min(i * 12, game.path.length);
+      if (Math.abs(along - enemy.dist) < 48) continue;
+      const dist = Math.hypot(samples[i].x - spot.x, samples[i].y - spot.y);
+      if (dist < clear) clear = dist;
+    }
+    if (clear === Infinity) clear = gap;
+    const stay = Math.hypot(spot.x - drone.x, spot.y - drone.y);
+    const score = clear - stay * 0.35;
+    if (score > bestScore) {
+      bestScore = score;
+      best = spot;
+    }
+  }
+  return pushOffRoad(game, best);
+}
+
+function claimDroneTarget(game, tower, stats, drone) {
+  const taken = {};
+  for (const otherTower of game.towers) {
+    if (!otherTower.drones) continue;
+    for (const other of otherTower.drones) {
+      if (other !== drone && other.state === "chase" && other.targetId) taken[other.targetId] = true;
+    }
+  }
+  let best = null;
+  let bestKey = 0;
+  for (const enemy of game.enemies) {
+    if (!enemy.alive || !onField(enemy) || taken[enemy.id]) continue;
+    if (!visible(game, enemy, stats.sees)) continue;
+    if (immuneTo(enemy, stats.damageType)) continue;
+    if (!inRange(tower, enemy, stats.range)) continue;
+    const key = targetKey(tower, enemy);
+    if (!best || key > bestKey) {
+      best = enemy;
+      bestKey = key;
+    }
+  }
+  return best;
+}
+
+// The ring only grants the lock. The drone then stays with that foe, even
+// outside the ring, and will not take another until it is home.
+function updateDrones(game, tower, stats, dt) {
+  ensureDrones(game, tower);
+  const speed = stats.droneSpeed || 220;
+  const gun = 104;
+  for (let index = 0; index < tower.drones.length; index++) {
+    const drone = tower.drones[index];
+    if (drone.state !== "chase") {
+      const home = droneHome(game, tower, index, tower.drones.length);
+      const parked = flyToward(drone, home.x, home.y, speed, dt);
+      drone.state = parked ? "idle" : "return";
+      drone.targetId = 0;
+      if (!parked) continue;
+      const next = claimDroneTarget(game, tower, stats, drone);
+      if (!next) continue;
+      drone.state = "chase";
+      drone.targetId = next.id;
+      continue;
+    }
+    const target = enemyById(game, drone.targetId);
+    if (!target) {
+      drone.state = "return";
+      drone.targetId = 0;
+      continue;
+    }
+    const perch = dronePerch(game, target, drone);
+    flyClear(game, drone, perch.x, perch.y, speed, dt);
+    drone.cooldown -= dt;
+    if (drone.cooldown > 0) continue;
+    if (Math.hypot(drone.x - target.x, drone.y - target.y) > gun) continue;
+    launchBolts(game, tower, stats, target, drone.x, drone.y);
+    drone.cooldown = stats.cooldown;
+    tower.fired = game.time;
+    if (!target.alive) {
+      drone.state = "return";
+      drone.targetId = 0;
+    }
+  }
 }
 
 function markWave(game, n) {
@@ -587,6 +868,10 @@ function tick(game, dt) {
 
   for (const tower of game.towers) {
     const stats = statsFor(tower);
+    if (stats.attack === "drone") {
+      updateDrones(game, tower, stats, dt);
+      continue;
+    }
     if (stats.attack === "aura") {
       const near = [];
       for (const enemy of game.enemies) {
