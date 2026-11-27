@@ -626,8 +626,8 @@ function nearestRoad(game, x, y) {
   return { dist: best, x: rx, y: ry };
 }
 
-// Chasing stays off the verge. One shove can land on the next bend, so it
-// repeats. The flight home does not use this and may cross the road.
+// The perch sits off the verge. The flight to it may cross the road. Shoving
+// every step pinned a drone on the wrong side of a bend.
 function shoveOffRoad(game, x, y) {
   let px = x;
   let py = y;
@@ -641,23 +641,6 @@ function shoveOffRoad(game, x, y) {
   return { x: px, y: py };
 }
 
-function flyClear(game, drone, x, y, speed, dt) {
-  const dx = x - drone.x;
-  const dy = y - drone.y;
-  const dist = Math.hypot(dx, dy);
-  if (dist < 1.5) {
-    const parked = shoveOffRoad(game, x, y);
-    drone.x = parked.x;
-    drone.y = parked.y;
-    return true;
-  }
-  const step = Math.min(dist, speed * dt);
-  const moved = shoveOffRoad(game, drone.x + (dx / dist) * step, drone.y + (dy / dist) * step);
-  drone.x = moved.x;
-  drone.y = moved.y;
-  return false;
-}
-
 function pushOffRoad(game, spot) {
   const clear = shoveOffRoad(game, spot.x, spot.y);
   spot.x = clear.x;
@@ -666,8 +649,8 @@ function pushOffRoad(game, spot) {
 }
 
 // Hover beside the foe, off the road. The side already occupied wins a tie,
-// so the drone does not flicker across the track. The straight flight home
-// is allowed to cross.
+// so the drone does not flicker across the track. The flight to that perch
+// may cross the road, and so may the flight home.
 function dronePerch(game, enemy, drone) {
   const ux = enemy.dx || 1;
   const uy = enemy.dy || 0;
@@ -738,8 +721,8 @@ function claimDroneTarget(game, tower, stats, drone) {
   return best;
 }
 
-// Children of the locked body. Pierce still refuses Plate and Bulwark, so a
-// line that has shed down to those does not keep the drone.
+// Children of the locked body, including Plate and Bulwark. A fresh lock still
+// refuses those. The drone stays until every descendant is gone.
 function claimLine(game, tower, stats, drone) {
   if (!drone.lineId) return null;
   const taken = droneTaken(game, drone);
@@ -749,7 +732,6 @@ function claimLine(game, tower, stats, drone) {
     if (!enemy.alive || !onField(enemy) || taken[enemy.id]) continue;
     if (!inLine(enemy, drone.lineId)) continue;
     if (!visible(game, enemy, stats.sees)) continue;
-    if (immuneTo(enemy, stats.damageType)) continue;
     const key = targetKey(tower, enemy);
     if (!best || key > bestKey) {
       best = enemy;
@@ -768,7 +750,7 @@ function sendDroneHome(game, tower, drone, index) {
 }
 
 // The ring only grants a new lock. The drone stays with that foe outside the
-// ring, and with every descendant it can bite, then flies home before the next.
+// ring, and with every descendant, then flies home once that line is gone.
 function updateDrones(game, tower, stats, dt) {
   ensureDrones(game, tower);
   const speed = stats.droneSpeed || 220;
@@ -801,7 +783,7 @@ function updateDrones(game, tower, stats, dt) {
       faceAt(drone, target.x, target.y);
     }
     const perch = dronePerch(game, target, drone);
-    flyClear(game, drone, perch.x, perch.y, speed, dt);
+    flyToward(drone, perch.x, perch.y, speed, dt);
     faceAt(drone, target.x, target.y);
     drone.cooldown -= dt;
     if (drone.cooldown > 0) continue;
@@ -1063,7 +1045,7 @@ function step(game, dt) {
   game.acc += dt * game.speed;
   const h = 1 / 60;
   let n = 0;
-  while (game.acc >= h && n < 12) {
+  while (game.acc >= h && n < 30) {
     game.time += h;
     tick(game, h);
     game.acc -= h;
@@ -1073,7 +1055,7 @@ function step(game, dt) {
       break;
     }
   }
-  if (n === 12) game.acc = 0;
+  if (n === 30) game.acc = 0;
 }
 
 function grantRoundPay(game) {

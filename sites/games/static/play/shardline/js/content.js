@@ -239,7 +239,7 @@ const TOWERS = {
     hotkey: "5",
     cost: 420,
     role: "One drone per fat shell.",
-    blurb: "Locks a foe inside the ring. The drone follows that foe until it pops, stays with what that body sheds, and flies home once those descendants are gone. It will not stay on a Plate or a Bulwark. Up to three drones, one foe each. The finished brood bites harder. A keener drone is for one fat shell: two drones will not share it, and a body of 3200 or more takes 2 from each bolt. A poor buy against a file. It cannot see a Glimmer.",
+    blurb: "Locks a foe inside the ring. The drone follows that foe until it pops, stays with everything that body sheds, and flies home once those descendants are gone. It will not lock a Plate or a Bulwark on its own. Up to three drones, one foe each. The finished brood bites harder. A keener drone is for one fat shell: two drones will not share it, and a body of 3200 or more takes 2 from each bolt. A poor buy against a file. It cannot see a Glimmer.",
     attack: "drone",
     range: 116,
     cooldown: 0.2,

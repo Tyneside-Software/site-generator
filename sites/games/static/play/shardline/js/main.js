@@ -731,12 +731,19 @@ function onKey(event) {
     game.paused = !game.paused;
     sync();
   } else if (event.key === "x" || event.key === "X") {
-    game.speed = game.speed === 1 ? 2 : game.speed === 2 ? 3 : 1;
+    cycleSpeed();
     sync();
   } else if ((event.key === "Backspace" || event.key === "Delete") && game.selected && buildingOpen(game)) {
     sellTower(game, game.selected);
     sync();
   }
+}
+
+const SPEEDS = [1, 2, 3, 5, 10];
+
+function cycleSpeed() {
+  const at = SPEEDS.indexOf(game.speed);
+  game.speed = SPEEDS[at < 0 ? 0 : (at + 1) % SPEEDS.length];
 }
 
 function drainEvents() {
@@ -784,7 +791,7 @@ watchButton.addEventListener("click", () => {
   setAutoplay(true);
 });
 els.speed.addEventListener("click", () => {
-  game.speed = game.speed === 1 ? 2 : game.speed === 2 ? 3 : 1;
+  cycleSpeed();
   sync();
 });
 els.pause.addEventListener("click", () => {
@@ -873,6 +880,9 @@ else if (preview === "auto") {
     sync();
   }
 }
+
+const speedPick = Number(previewParams.get("speed"));
+if (SPEEDS.indexOf(speedPick) >= 0) game.speed = speedPick;
 
 fit();
 sync();
