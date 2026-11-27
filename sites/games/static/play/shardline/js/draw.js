@@ -192,7 +192,7 @@ function drawQuill(ctx, tower, stats) {
     ctx.closePath();
     ctx.fill();
   }
-  if (stats.pierce > 2) {
+  if (stats.damage > 1 || stats.thick > 1) {
     ctx.strokeStyle = "#ffe14a";
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -445,6 +445,21 @@ function drawEnemy(ctx, game, enemy) {
     ctx.strokeStyle = "#ffffff";
     ctx.lineWidth = 1.5;
     ctx.stroke();
+  } else if (enemy.type === "bulwark") {
+    ctx.fillStyle = enemy.color;
+    ctx.beginPath();
+    ctx.moveTo(x, y - enemy.radius - 3);
+    ctx.lineTo(x + enemy.radius + 2, y - 2);
+    ctx.lineTo(x + enemy.radius - 1, y + enemy.radius);
+    ctx.lineTo(x - enemy.radius + 1, y + enemy.radius);
+    ctx.lineTo(x - enemy.radius - 2, y - 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#d5dee6";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = "#c5ced6";
+    ctx.fillRect(x - 3, y - enemy.radius + 2, 6, enemy.radius * 1.2);
   } else if (enemy.type === "geode") {
     ctx.fillStyle = enemy.color;
     ctx.beginPath();
@@ -456,6 +471,20 @@ function drawEnemy(ctx, game, enemy) {
       if (i === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     }
+    ctx.closePath();
+    ctx.fill();
+  } else if (enemy.type === "spire") {
+    const g = ctx.createLinearGradient(x, y - 20, x, y + 16);
+    g.addColorStop(0, "#f4e9ff");
+    g.addColorStop(0.5, enemy.color);
+    g.addColorStop(1, "#241430");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(x, y - 22);
+    ctx.lineTo(x + 12, y + 4);
+    ctx.lineTo(x + 6, y + 16);
+    ctx.lineTo(x - 7, y + 14);
+    ctx.lineTo(x - 14, y + 2);
     ctx.closePath();
     ctx.fill();
   } else if (enemy.type === "monolith") {
@@ -499,7 +528,7 @@ function drawEnemy(ctx, game, enemy) {
   drawSnare(ctx, enemy, x, y, game.time);
 
   if (enemy.hpMax > 1) {
-    const w = enemy.type === "monolith" ? 36 : 20;
+    const w = enemy.type === "monolith" || enemy.type === "bulwark" ? 36 : 20;
     const ratio = Math.max(0, enemy.hp / enemy.hpMax);
     ctx.fillStyle = "rgba(0,0,0,0.45)";
     ctx.fillRect(x - w / 2, y - enemy.radius - 10, w, 4);

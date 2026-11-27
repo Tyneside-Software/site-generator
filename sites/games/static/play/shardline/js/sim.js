@@ -59,10 +59,13 @@ function statsFor(tower) {
     bombs: base.bombs || 1,
     burn: base.burn || 0,
     reveal: !!base.reveal,
+    revealTime: base.revealTime || 0.3,
     slow: base.slow || 1,
     slowDur: base.slowDur || 0.4,
     root: base.root || 0,
+    rootCd: base.rootCd || 3.3,
     aura: base.aura || base.cooldown,
+    thick: base.thick || 0,
   };
   const chosen = tower.rankA > 0 ? "A" : tower.rankB > 0 ? "B" : null;
   const rank = chosen === "A" ? tower.rankA : chosen === "B" ? tower.rankB : 0;
@@ -190,13 +193,14 @@ function enemyRbe(enemy) {
   return total;
 }
 
-function spawnEnemy(game, type, dist) {
+function spawnEnemy(game, type, dist, hp) {
   const def = ENEMIES[type];
+  const max = hp && hp > 0 ? hp : def.hp;
   const enemy = {
     id: game.nextId++,
     type,
-    hp: def.hp,
-    hpMax: def.hp,
+    hp: max,
+    hpMax: max,
     speed: def.speed,
     color: def.color,
     radius: def.radius,
@@ -209,6 +213,7 @@ function spawnEnemy(game, type, dist) {
     slowUntil: 0,
     rootUntil: 0,
     revealedUntil: 0,
+    rootedBy: {},
     burnUntil: 0,
     burnNext: 0,
     x: 0,
@@ -255,7 +260,7 @@ function floater(game, x, y, text, color) {
   if (game.floaters.length > 30) game.floaters.shift();
 }
 
-function soak(game, enemy, damage, type, ignoreImmunity, bucket) {
+function soak(game, enemy, damage, type, ignoreImmunity, bucket, spill) {
   if (!enemy || !enemy.alive || damage <= 0) return;
   if (!ignoreImmunity && immuneTo(enemy, type)) return;
   const use = Math.min(enemy.hp, damage);
@@ -271,7 +276,8 @@ function soak(game, enemy, damage, type, ignoreImmunity, bucket) {
     pushEvent(game, { type: "pop" });
   }
   burst(game, enemy.x, enemy.y, enemy.color, enemy.hpMax > 8 ? 12 : 7);
-  const excess = damage - use;
+  let excess = damage - use;
+  if (spill != null) excess = Math.min(excess, spill);
   const kids = [];
   for (let i = 0; i < enemy.childTypes.length; i++) {
     kids.push(spawnEnemy(game, enemy.childTypes[i], Math.max(0, enemy.dist - i * 14)));
@@ -281,12 +287,12 @@ function soak(game, enemy, damage, type, ignoreImmunity, bucket) {
   }
 }
 
-function hitEnemy(game, enemy, damage, type) {
+function hitEnemy(game, enemy, damage, type, spill) {
   if (!enemy || !enemy.alive) return 0;
   if (immuneTo(enemy, type)) return 0;
   const before = { x: enemy.x, y: enemy.y };
   const bucket = { gold: 0, pops: 0 };
-  soak(game, enemy, damage, type, false, bucket);
+  soak(game, enemy, damage, type, false, bucket, spill);
   if (bucket.gold > 0) floater(game, before.x, before.y - enemy.radius, "+" + bucket.gold, "#39ff14");
   return bucket.gold;
 }
@@ -353,8 +359,9 @@ function fire(game, tower, stats, target) {
     const len = Math.max(1, Math.hypot(dx, dy));
     const nx = -dy / len;
     const ny = dx / len;
+    const gap = stats.bolts > 2 ? 6 : 12;
     for (let i = 0; i < stats.bolts; i++) {
-      const off = (i - (stats.bolts - 1) / 2) * 12;
+      const off = (i - (stats.bolts - 1) / 2) * gap;
       const tx = aim.x + nx * off;
       const ty = aim.y + ny * off;
       const vx = tx - tower.x;
@@ -369,6 +376,7 @@ function fire(game, tower, stats, target) {
         damage: stats.damage,
         damageType: stats.damageType,
         pierce: stats.pierce,
+        thick: stats.thick || 0,
         sees: stats.sees,
         hit: {},
         alive: true,
@@ -379,10 +387,15 @@ function fire(game, tower, stats, target) {
     return;
   }
   if (stats.attack === "bomb") {
+    // Extra pots step down the road, further apart than the blast, so a file
+    // catches several and a tight pack still takes one. A heavy pot is the
+    // pack tool. A volley is the file tool.
+    const step = stats.bombs > 1 ? Math.max(96, Math.round((stats.splash || 70) * 1.5)) : 0;
     for (let i = 0; i < stats.bombs; i++) {
-      const aim = aimAt(game, tower, target, stats.shotSpeed);
-      const spread = (i - (stats.bombs - 1) / 2) * 22;
-      const tx = aim.x + spread;
+      const aim = i === 0
+        ? aimAt(game, tower, target, stats.shotSpeed)
+        : pointAt(game.path, Math.min(game.path.length - 1, target.dist + i * step));
+      const tx = aim.x;
       const ty = aim.y;
       const travel = Math.max(0.28, Math.hypot(tx - tower.x, ty - tower.y) / stats.shotSpeed);
       game.shots.push({
@@ -493,13 +506,13 @@ function restoreWave(game) {
   game.banner = { text: "", until: 0 };
   game.wave = mark.wave - 1;
   game.phase = mark.wave <= 1 ? "ready" : "break";
-  const upcoming = WAVES[mark.wave - 1];
+  const upcoming = waveDef(mark.wave);
   game.hint = (upcoming && upcoming.hint) || "Same wave. Change the defence, then send.";
   return true;
 }
 
 function appendWave(game, n) {
-  const def = WAVES[n - 1];
+  const def = waveDef(n);
   if (!def) return false;
   markWave(game, n);
   game.wave = n;
@@ -510,7 +523,7 @@ function appendWave(game, n) {
   if (game.queue.length) t = game.queue[game.queue.length - 1].at + 0.85;
   for (const group of def.groups) {
     for (let i = 0; i < group.count; i++) {
-      game.queue.push({ type: group.type, at: t });
+      game.queue.push({ type: group.type, at: t, hp: group.hp || 0 });
       t += group.gap;
     }
   }
@@ -545,7 +558,7 @@ function tick(game, dt) {
 
   while (game.queue.length && game.queue[0].at <= game.time) {
     const spawn = game.queue.shift();
-    spawnEnemy(game, spawn.type, 0);
+    spawnEnemy(game, spawn.type, 0, spawn.hp);
   }
 
   for (const enemy of game.enemies) {
@@ -568,7 +581,7 @@ function tick(game, dt) {
     if (!stats.reveal) continue;
     for (const enemy of game.enemies) {
       if (!enemy.alive || !enemy.camo) continue;
-      if (inRange(tower, enemy, stats.range)) enemy.revealedUntil = game.time + 0.3;
+      if (inRange(tower, enemy, stats.range)) enemy.revealedUntil = game.time + (stats.revealTime || 0.3);
     }
   }
 
@@ -593,11 +606,24 @@ function tick(game, dt) {
       }
       if (stats.root) {
         tower.rootCd -= dt;
-        if (tower.rootCd <= 0 && near.length) {
-          let strongest = near[0];
-          for (const enemy of near) if (enemyRbe(enemy) > enemyRbe(strongest)) strongest = enemy;
-          if (strongest.alive) strongest.rootUntil = game.time + stats.root;
-          tower.rootCd = 3.3;
+        const fresh = [];
+        for (const enemy of near) {
+          if (!enemy.rootedBy[tower.id]) fresh.push(enemy);
+        }
+        if (tower.rootCd <= 0 && fresh.length) {
+          let strongest = fresh[0];
+          for (const enemy of fresh) if (enemyRbe(enemy) > enemyRbe(strongest)) strongest = enemy;
+          if (strongest.alive) {
+            strongest.rootedBy[tower.id] = true;
+            strongest.rootUntil = game.time + stats.root;
+            tower.rootCd = stats.rootCd || 3.3;
+          }
+        }
+        for (const enemy of game.enemies) {
+          if (!enemy.alive || !enemy.rootedBy[tower.id]) continue;
+          let inside = false;
+          for (const candidate of near) if (candidate === enemy) inside = true;
+          if (!inside) enemy.rootedBy[tower.id] = false;
         }
       }
       continue;
@@ -626,7 +652,12 @@ function tick(game, dt) {
           burst(game, enemy.x, enemy.y, "#d5dee6", 4);
           break;
         }
-        hitEnemy(game, enemy, shot.damage, shot.damageType);
+        // The heavy bite lands only when the body is at least that thick.
+        // A geode meets Deepnib and does not meet Heartspike. The surplus of
+        // that bite does not spill, so the shed spawns and walks.
+        const thickHit = shot.thick && enemy.hpMax >= shot.thick;
+        const bite = thickHit ? shot.thick : shot.damage;
+        hitEnemy(game, enemy, bite, shot.damageType, thickHit ? 0 : null);
         shot.pierce -= 1;
         if (shot.pierce <= 0) {
           shot.alive = false;
@@ -649,16 +680,11 @@ function tick(game, dt) {
   game.shots = game.shots.filter((s) => s.alive);
 
   if (game.phase === "combat" && game.queue.length === 0 && game.enemies.length === 0) {
-    if (game.wave >= WAVES.length) {
-      game.phase = "won";
-      game.banner = { text: game.roadName + " is quiet", until: game.time + 5 };
-      pushEvent(game, { type: "win" });
-    } else {
-      game.phase = "break";
-      const next = WAVES[game.wave];
-      game.hint = (next && next.hint) || "The road is clear. Build, then send.";
-      game.banner = { text: "Build", until: game.time + 2.2 };
-    }
+    const paid = grantRoundPay(game);
+    game.phase = "break";
+    const next = waveAt(game.wave);
+    game.hint = (next && next.hint) || "The road is clear. Build, then send.";
+    game.banner = { text: paid ? ("Round +" + paid) : "Build", until: game.time + 2.2 };
   }
 
   for (const particle of game.particles) {
@@ -696,8 +722,15 @@ function step(game, dt) {
   if (n === 12) game.acc = 0;
 }
 
+function grantRoundPay(game) {
+  const def = waveDef(game.wave);
+  const pay = def && def.pay ? def.pay : 0;
+  if (pay) game.gold += pay;
+  return pay;
+}
+
 function waveRoster(index) {
-  const wave = WAVES[index];
+  const wave = waveAt(index);
   if (!wave) return [];
   const counts = [];
   const seen = {};

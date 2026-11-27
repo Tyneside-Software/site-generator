@@ -1,0 +1,460 @@
+// The practised defence. The test harness and the watch mode share this plan,
+// so what plays on the board is the same sequence the suite measures.
+const tileRanks = {};
+let maxRank = 5;
+// Stations spread the defence along the road. Stacked mode parks every tower
+// on the opening bend, which the suite uses to show that pile leaking early.
+let placeSpread = true;
+
+function stationFor(kind, index) {
+  const table = {
+    // First quill is the heavy gun on the middle straight. The next two are the
+    // swift guns. The fourth is the second heavy gun, on the late fold, so a
+    // fat shell is finished there instead of beside the first gun.
+    quill: [0.55, 0.18, 0.78, 0.84],
+    kiln: [0.34, 0.88, 0.62],
+    prism: [0.28, 0.7],
+    briar: [0.54, 0.8],
+  };
+  const list = table[kind] || [0.4];
+  return list[Math.min(index, list.length - 1)];
+}
+
+function tilesAlong(game, range, along, limit) {
+  const want = game.path.length * along;
+  const goal = pointAt(game.path, want);
+  const band = Math.max(96, game.path.length * 0.16);
+  const sit = Math.min(Math.max(range, 88), 150);
+  const scored = [];
+  for (let r = 0; r < FIELD.rows; r++) {
+    for (let c = 0; c < FIELD.cols; c++) {
+      if (!canBuild(game, c, r)) continue;
+      const at = cellCenter(c, r);
+      const stand = Math.hypot(at.x - goal.x, at.y - goal.y);
+      if (stand > sit) continue;
+      let score = 0;
+      let hits = 0;
+      for (let i = 0; i < game.samples.length; i++) {
+        const s = game.samples[i];
+        if (Math.hypot(s.x - at.x, s.y - at.y) > range) continue;
+        const d = Math.min(i * 12, game.path.length);
+        const near = 1 - Math.min(1, Math.abs(d - want) / band);
+        if (near <= 0) continue;
+        score += near;
+        hits += 1;
+      }
+      if (hits < 3) continue;
+      score -= stand * 0.015;
+      scored.push({ c, r, score, hits });
+    }
+  }
+  scored.sort((a, b) => b.score - a.score || b.hits - a.hits);
+  return scored.slice(0, limit || 16);
+}
+
+function teachingCap() {
+  return Math.min(2, maxRank);
+}
+
+function rankedTiles(game, range) {
+  const key = (game.road || 0) + ":" + range;
+  if (tileRanks[key]) return tileRanks[key];
+  const saved = game.occupied;
+  game.occupied = new Set();
+  const tiles = bestTiles(game, range, 400);
+  game.occupied = saved;
+  tileRanks[key] = tiles;
+  return tiles;
+}
+
+function countKinds(game) {
+  const have = { quill: 0, kiln: 0, prism: 0, briar: 0 };
+  for (const tower of game.towers) have[tower.kind] += 1;
+  return have;
+}
+
+function keptGold(game, buying) {
+  const have = countKinds(game);
+  let keep = 0;
+  if (buying !== "kiln" && have.kiln < 1) keep += TOWERS.kiln.cost;
+  if (buying !== "prism" && have.kiln > 0 && have.prism < 1) keep += TOWERS.prism.cost;
+  return keep;
+}
+
+// The practised pair stays at the card price. Further copies cost more, so a
+// late purse buys a few towers along the road instead of paving every cell.
+function reinforcementCost(kind, owned) {
+  const base = TOWERS[kind].cost;
+  const included = kind === "quill" ? 4 : kind === "prism" ? 1 : 2;
+  if (owned < included) return base;
+  const n = owned - included + 1;
+  return Math.round(base * n * n * 1.5);
+}
+
+function buyKind(game, kind, alongOverride, strict) {
+  const have = countKinds(game);
+  const cost = reinforcementCost(kind, have[kind] || 0);
+  if (game.gold - cost < keptGold(game, kind)) return false;
+  const surcharge = cost - TOWERS[kind].cost;
+  const along = alongOverride != null ? alongOverride : placeSpread ? stationFor(kind, have[kind] || 0) : 0.16;
+  const tiles = tilesAlong(game, TOWERS[kind].range, along, 24);
+  // A planned station may fall back to the busiest tile. A reinforcement must
+  // stay on the stretch it was bought for, or the later road stays empty.
+  if (!strict && (placeSpread || !tiles.length)) {
+    for (const tile of rankedTiles(game, TOWERS[kind].range)) tiles.push(tile);
+  }
+  for (const tile of tiles) {
+    if (!canBuild(game, tile.c, tile.r)) continue;
+    game.gold -= surcharge;
+    const tower = placeTower(game, kind, tile.c, tile.r);
+    if (!tower) {
+      game.gold += surcharge;
+      return false;
+    }
+    tower.invested += surcharge;
+    tower.targeting = "strong";
+    return true;
+  }
+  return false;
+}
+
+function holdFor(game, kind) {
+  if (game.gold < TOWERS[kind].cost) return false;
+  return buyKind(game, kind);
+}
+
+function raisePrisms(game) {
+  const prisms = game.towers.filter((tower) => tower.kind === "prism");
+  if (!prisms.length) return false;
+  const beacon = prisms[0];
+  if (beacon.rankA === 0 && beacon.rankB < teachingCap() && payUpgrade(game, beacon, "B")) return true;
+  for (let i = 1; i < prisms.length; i++) {
+    const tower = prisms[i];
+    if (tower.rankB === 0 && tower.rankA < teachingCap() && payUpgrade(game, tower, "A")) return true;
+  }
+  return false;
+}
+
+function nextCount(game, type) {
+  const wave = waveAt(game.wave);
+  if (!wave) return 0;
+  let count = 0;
+  for (const group of wave.groups) if (group.type === type) count += group.count;
+  return count;
+}
+
+function nextNeedsKiln(game) {
+  return nextCount(game, "plate") + nextCount(game, "bulwark") + nextCount(game, "cinder") + nextCount(game, "geode") + nextCount(game, "spire") + nextCount(game, "monolith") > 0;
+}
+
+function nextThick(game) {
+  return nextCount(game, "geode") + nextCount(game, "spire") + nextCount(game, "monolith") > 0;
+}
+
+function raiseKilns(game) {
+  const kilns = game.towers.filter((tower) => tower.kind === "kiln");
+  if (!kilns.length) return false;
+  const wide = kilns[0];
+  if (wide.rankB === 0 && wide.rankA < teachingCap() && payUpgrade(game, wide, "A")) return true;
+  if (kilns.length > 1) {
+    const burst = kilns[1];
+    if (burst.rankA === 0 && burst.rankB < teachingCap() && payUpgrade(game, burst, "B")) return true;
+  }
+  return false;
+}
+
+function spendPlan(game, allow) {
+  if (!buildingOpen(game)) return false;
+  // Once the practised set is at rank 5, the late buyer owns the quiet.
+  // The lesson raises would lock a new tower onto the wrong path.
+  if (game.wave >= 20 && maxRank > 2 && coreReady(game)) return false;
+  const have = countKinds(game);
+  if (allow.quill && have.quill < 2) return buyKind(game, "quill") || true;
+  // Buy the counter when the roster shows it. Gold from a wave is spent in the next quiet.
+  if (allow.kiln && have.kiln < 1 && nextNeedsKiln(game)) return holdFor(game, "kiln");
+  if (allow.prism && have.prism < 1 && nextCount(game, "glimmer") > 0) return holdFor(game, "prism");
+  if (allow.quill && have.kiln > 0 && have.prism > 0 && raiseHero(game)) return true;
+  if (allow.prism && nextCount(game, "glimmer") >= 6 && raisePrisms(game)) return true;
+  if (allow.kiln && have.kiln < 2 && (nextCount(game, "plate") >= 5 || nextCount(game, "cinder") >= 8 || nextThick(game))) {
+    if (holdFor(game, "kiln")) return true;
+  }
+  if (allow.briar && have.briar < 1 && nextThick(game) && buyKind(game, "briar")) return true;
+  if (allow.quill && nextThick(game) && raiseQuills(game)) return true;
+  if (allow.kiln && raiseKilns(game)) return true;
+  if (allow.prism && nextCount(game, "glimmer") >= 8 && raisePrisms(game)) return true;
+  if (allow.briar && have.briar > 0 && nextThick(game) && raise(game, "briar", "A")) return true;
+  if (allow.quill && raiseQuills(game)) return true;
+  if (allow.prism && raisePrisms(game)) return true;
+  if (allow.briar && raise(game, "briar", "A")) return true;
+  if (allow.quill && have.quill < 4 && buyKind(game, "quill")) return true;
+  if (allow.briar && have.briar < 2 && nextThick(game) && buyKind(game, "briar")) return true;
+  return false;
+}
+
+function coreReady(game) {
+  let heavy = 0;
+  let wide = 0;
+  let prism = false;
+  let briar = false;
+  for (const tower of game.towers) {
+    if (tower.kind === "quill" && tower.rankB >= maxRank) heavy += 1;
+    if (tower.kind === "kiln" && tower.rankA >= maxRank) wide += 1;
+    if (tower.kind === "prism" && (tower.rankA >= maxRank || tower.rankB >= maxRank)) prism = true;
+    if (tower.kind === "briar" && tower.rankA >= maxRank) briar = true;
+  }
+  return heavy >= 2 && wide >= 2 && prism && briar;
+}
+
+function coverAlong(game) {
+  const seen = new Array(game.samples.length).fill(0);
+  for (const tower of game.towers) {
+    const range = statsFor(tower).range;
+    for (let i = 0; i < game.samples.length; i++) {
+      const sample = game.samples[i];
+      if (Math.hypot(sample.x - tower.x, sample.y - tower.y) <= range) seen[i] += 1;
+    }
+  }
+  const spots = [];
+  const step = 4;
+  for (let i = 0; i < seen.length; i += step) {
+    spots.push({ cover: seen[i], along: game.samples.length > 1 ? i / (game.samples.length - 1) : 0.5 });
+  }
+  // Furthest bare stretch first. A nearer gap would stack another kiln on the
+  // opening guns, and the rest of the road would never see a shell.
+  spots.sort((a, b) => a.cover - b.cover || b.along - a.along);
+  return spots;
+}
+
+function freshPath(game, tower) {
+  if (tower.rankA > 0) return "A";
+  if (tower.rankB > 0) return "B";
+  if (tower.kind === "quill") {
+    let heavy = 0;
+    for (const other of game.towers) if (other.kind === "quill" && other.rankB > 0) heavy += 1;
+    return heavy < 4 ? "B" : "A";
+  }
+  if (tower.kind === "kiln") {
+    let volleys = 0;
+    for (const other of game.towers) if (other !== tower && other.kind === "kiln" && other.rankB > 0) volleys += 1;
+    if (tower.rankA === 0 && tower.rankB === 0 && volleys < 1) return "B";
+    return "A";
+  }
+  if (tower.kind === "prism") {
+    let lances = 0;
+    for (const other of game.towers) if (other !== tower && other.kind === "prism" && other.rankA > 0) lances += 1;
+    if (tower.rankA === 0 && tower.rankB === 0 && lances < 1) return "A";
+    return "B";
+  }
+  let clings = 0;
+  for (const other of game.towers) if (other !== tower && other.kind === "briar" && other.rankB > 0) clings += 1;
+  if (tower.rankA === 0 && tower.rankB === 0 && clings < 1) return "B";
+  return "A";
+}
+
+function raiseOwned(game, allow) {
+  for (const tower of game.towers) {
+    if (!allow[tower.kind]) continue;
+    const path = freshPath(game, tower);
+    if (climbPath(game, tower, path, maxRank)) return true;
+  }
+  return false;
+}
+
+function towerAlong(game, tower) {
+  let best = Infinity;
+  let dist = 0;
+  for (let i = 0; i < game.samples.length; i++) {
+    const sample = game.samples[i];
+    const gap = Math.hypot(sample.x - tower.x, sample.y - tower.y);
+    if (gap < best) {
+      best = gap;
+      dist = i;
+    }
+  }
+  return game.samples.length > 1 ? dist / (game.samples.length - 1) : 0.5;
+}
+
+function partnerBriar(game, allow) {
+  if (!allow.briar) return false;
+  const heavies = [];
+  for (const tower of game.towers) if (tower.kind === "quill" && tower.rankB >= 2) heavies.push(tower);
+  if (countKinds(game).briar >= heavies.length) return false;
+  for (const quill of heavies) {
+    let near = false;
+    for (const tower of game.towers) {
+      if (tower.kind === "briar" && Math.hypot(tower.x - quill.x, tower.y - quill.y) < 150) near = true;
+    }
+    if (near) continue;
+    const along = towerAlong(game, quill);
+    if (buyKind(game, "briar", along, true)) return true;
+    if (buyKind(game, "briar", Math.min(0.96, along + 0.06), true)) return true;
+  }
+  return false;
+}
+
+function tryAlong(game, kind, spots) {
+  for (const spot of spots) {
+    for (const offset of [0, 0.08, -0.08]) {
+      const along = Math.min(0.96, Math.max(0.04, spot.along + offset));
+      if (buyKind(game, kind, along, true)) return true;
+    }
+  }
+  return false;
+}
+
+// After the practised boxes, kilns line the later road and a few more prisms
+// cover it. Past this the grid is crowded and a quill still cannot touch a
+// Bulwark, so the purse is not spent on another short gun.
+function placeOnBare(game, allow) {
+  const have = countKinds(game);
+  const spots = coverAlong(game);
+  const late = spots.filter((spot) => spot.along >= 0.4);
+  if (allow.kiln && have.kiln < 16 && tryAlong(game, "kiln", late.length ? late : spots)) return true;
+  if (allow.prism && have.prism < 4 && tryAlong(game, "prism", spots)) return true;
+  if (allow.quill && have.quill < 6 && tryAlong(game, "quill", spots.filter((spot) => spot.along >= 0.3))) return true;
+  return false;
+}
+
+// The file kiln, the hard beam, and the clinging briar are bought once the
+// practised set can already hold. Each is one tower, then ranked on that path.
+function ensureSibling(game, allow) {
+  const kilns = game.towers.filter((tower) => tower.kind === "kiln");
+  const prisms = game.towers.filter((tower) => tower.kind === "prism");
+  const briars = game.towers.filter((tower) => tower.kind === "briar");
+  const unranked = (tower) => tower.rankA === 0 && tower.rankB === 0;
+  if (allow.kiln && !kilns.some((tower) => tower.rankB > 0) && !kilns.some(unranked)) {
+    if (buyKind(game, "kiln", 0.5, true) || buyKind(game, "kiln")) return true;
+  }
+  if (allow.prism && !prisms.some((tower) => tower.rankA > 0) && !prisms.some(unranked)) {
+    const heavies = game.towers.filter((tower) => tower.kind === "quill" && tower.rankB >= 2);
+    heavies.sort((a, b) => towerAlong(game, a) - towerAlong(game, b));
+    const seat = heavies.length > 1 ? heavies[1] : heavies[0];
+    const along = seat ? towerAlong(game, seat) : 0.84;
+    if (buyKind(game, "prism", along, true) || buyKind(game, "prism")) return true;
+  }
+  if (allow.briar && !briars.some((tower) => tower.rankB > 0) && !briars.some(unranked)) {
+    const swift = game.towers.find((tower) => tower.kind === "quill" && tower.rankA > 0);
+    const along = swift ? Math.max(0.04, towerAlong(game, swift) - 0.12) : 0.18;
+    if (buyKind(game, "briar", along, true) || buyKind(game, "briar")) return true;
+  }
+  return false;
+}
+
+// Once the practised set is at rank 5, keep spending. Finish the towers already
+// down, field the sibling path of each tower, pair a briar with each heavy
+// quill, then fill the least-watched stretch.
+function reinforce(game, allow) {
+  if (!placeSpread || game.wave < 20 || maxRank <= 2 || !coreReady(game)) return false;
+  if (raiseOwned(game, allow)) return true;
+  if (ensureSibling(game, allow)) return true;
+  if (partnerBriar(game, allow)) return true;
+  return placeOnBare(game, allow);
+}
+
+function payUpgrade(game, tower, path) {
+  const rank = path === "A" ? tower.rankA : tower.rankB;
+  const spec = TOWERS[tower.kind].upgrades[path][rank];
+  if (!spec || game.gold - spec.cost < keptGold(game, "")) return false;
+  return upgradeTower(game, tower.id, path);
+}
+
+function raise(game, kind, path) {
+  for (const tower of game.towers) {
+    if (tower.kind !== kind) continue;
+    if (path === "A" && tower.rankB > 0) continue;
+    if (path === "B" && tower.rankA > 0) continue;
+    const rank = path === "A" ? tower.rankA : tower.rankB;
+    if (rank >= teachingCap()) continue;
+    if (payUpgrade(game, tower, path)) return true;
+  }
+  return false;
+}
+
+function raiseHero(game) {
+  const hero = game.towers.find((tower) => tower.kind === "quill");
+  if (!hero || hero.rankA > 0 || hero.rankB >= teachingCap()) return false;
+  return payUpgrade(game, hero, "B");
+}
+
+function raiseQuills(game) {
+  const quills = game.towers.filter((tower) => tower.kind === "quill");
+  if (!quills.length) return false;
+  const hero = quills[0];
+  // The first quill is the boss gun: further reach, then a heavy bolt into a thick body.
+  if (hero.rankA === 0 && hero.rankB < teachingCap() && payUpgrade(game, hero, "B")) return true;
+  for (let i = 1; i < quills.length; i++) {
+    const tower = quills[i];
+    if (game.wave >= 20 && maxRank > 2 && tower.rankA === 0 && tower.rankB === 0) continue;
+    if (tower.rankB === 0 && tower.rankA < teachingCap() && payUpgrade(game, tower, "A")) return true;
+  }
+  return false;
+}
+
+function climbPath(game, tower, path, ceiling) {
+  if (!tower) return false;
+  if (path === "A" && tower.rankB > 0) return false;
+  if (path === "B" && tower.rankA > 0) return false;
+  const rank = path === "A" ? tower.rankA : tower.rankB;
+  if (rank >= ceiling) return false;
+  return payUpgrade(game, tower, path);
+}
+
+function climb(game, allow) {
+  // Sibling paths wait until this set can hold. Buying them earlier spends
+  // the quiet that should be growing the two heavy quills and two hot kilns.
+  if (coreReady(game)) return false;
+  const ceiling = maxRank;
+  const thick = nextThick(game);
+  const plates = nextCount(game, "plate") + nextCount(game, "bulwark");
+  const glimmers = nextCount(game, "glimmer");
+  const rush = nextCount(game, "cinder") >= 8;
+  const hero = game.towers.find((tower) => tower.kind === "quill");
+  const kiln = game.towers.find((tower) => tower.kind === "kiln");
+  const prism = game.towers.find((tower) => tower.kind === "prism");
+  const briar = game.towers.find((tower) => tower.kind === "briar");
+  if (allow.quill && thick) {
+    const heavy = game.towers.filter((tower) => tower.kind === "quill" && tower.rankA === 0);
+    for (const quill of heavy) {
+      if (climbPath(game, quill, "B", ceiling)) return true;
+    }
+    if (heavy.length < 2 && heavy[0] && heavy[0].rankB >= ceiling && game.gold >= TOWERS.quill.cost + 200 && buyKind(game, "quill")) return true;
+  }
+  if (allow.kiln && (plates > 0 || rush)) {
+    const wide = game.towers.filter((tower) => tower.kind === "kiln" && tower.rankB === 0);
+    for (const pot of wide) {
+      if (climbPath(game, pot, "A", ceiling)) return true;
+    }
+    if (wide.length < 2 && wide[0] && wide[0].rankA >= ceiling && game.gold >= TOWERS.kiln.cost + 200 && buyKind(game, "kiln")) return true;
+  }
+  if (allow.prism && glimmers >= 4 && climbPath(game, prism, prism && prism.rankA > 0 ? "A" : "B", ceiling)) return true;
+  if (allow.briar && thick && climbPath(game, briar, briar && briar.rankB > 0 ? "B" : "A", ceiling)) return true;
+  if (allow.quill && climbPath(game, hero, "B", ceiling)) return true;
+  if (allow.kiln && climbPath(game, kiln, kiln && kiln.rankB > 0 ? "B" : "A", ceiling)) return true;
+  if (allow.prism && climbPath(game, prism, prism && prism.rankA > 0 ? "A" : "B", ceiling)) return true;
+  if (allow.briar && climbPath(game, briar, "A", ceiling)) return true;
+  if (allow.quill) {
+    for (const quill of game.towers) {
+      if (quill.kind !== "quill" || quill.rankA > 0 || quill.rankB === 0 || quill === hero) continue;
+      if (climbPath(game, quill, "B", ceiling)) return true;
+    }
+  }
+  if (allow.kiln) {
+    for (const pot of game.towers) {
+      if (pot.kind !== "kiln" || pot.rankB > 0 || pot === kiln) continue;
+      if (climbPath(game, pot, "A", ceiling)) return true;
+    }
+  }
+  if (allow.quill && raiseQuills(game)) return true;
+  return false;
+}
+
+// One quiet action: a placement or an upgrade, or else the wave is sent.
+// Returns true when gold was spent.
+function autoAct(game, allow) {
+  if (!buildingOpen(game)) return false;
+  const use = allow || { quill: true, kiln: true, prism: true, briar: true };
+  const climbing = game.wave >= 20 && maxRank > 2 && climb(game, use);
+  const bought = climbing || spendPlan(game, use) || reinforce(game, use);
+  if (!bought && buildingOpen(game)) callWave(game);
+  return bought;
+}

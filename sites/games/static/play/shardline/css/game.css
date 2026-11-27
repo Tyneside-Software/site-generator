@@ -277,15 +277,15 @@ h1 {
   line-height: 1.2;
 }
 
-.send, .sell, .path-btn, .aim, .tower {
+.send, .sell, .auto, .path-btn, .aim, .tower {
   padding: 6px 8px;
 }
 
-.send, .sell { width: 100%; text-align: left; }
+.send, .sell, .auto { width: 100%; text-align: left; }
 
-.send strong { display: block; }
+.send strong, .auto strong { display: block; }
 
-.send small, .tower small, .path-btn small {
+.send small, .auto small, .tower small, .path-btn small {
   display: block;
   color: var(--muted);
   font-size: 12px;

@@ -8,23 +8,21 @@ const FIELD = { w: 960, h: 640, cell: 40, cols: 24, rows: 16, pathClear: 26 };
 const ROADS = [
   {
     name: "Kiln Road",
-    line: "A long loop. The gate is on the right.",
+    line: "A long walk, then the gate.",
     waypoints: [
-      [-36, 156],
-      [268, 156],
-      [268, 324],
-      [96, 324],
-      [96, 508],
-      [612, 508],
-      [612, 156],
-      [808, 156],
-      [808, 508],
-      [996, 508],
+      [-36, 80],
+      [760, 80],
+      [760, 300],
+      [240, 300],
+      [240, 460],
+      [760, 460],
+      [760, 580],
+      [996, 580],
     ],
     scenery: [
-      { kind: "pond", x: 448, y: 336, rx: 92, ry: 62, block: true },
-      { kind: "stones", x: 692, y: 328, r: 34, block: true },
-      { kind: "shrine", x: 404, y: 214, r: 32, block: true },
+      { kind: "pond", x: 480, y: 190, rx: 78, ry: 42, block: true },
+      { kind: "shrine", x: 460, y: 380, r: 26, block: true },
+      { kind: "stones", x: 520, y: 530, r: 26, block: true },
     ],
   },
   {
@@ -84,18 +82,20 @@ const ROADS = [
 
 const START_GOLD = 650;
 const START_LIVES = 50;
-const SELL_RATE = 0.7;
+const SELL_RATE = 1;
 
 const ENEMIES = {
-  mote: { hp: 1, speed: 50, radius: 7, color: "#ffffff", children: [], immune: [], camo: false },
-  spark: { hp: 1, speed: 68, radius: 8, color: "#5ce1ff", children: ["mote"], immune: [], camo: false },
-  ember: { hp: 1, speed: 86, radius: 9, color: "#39ff14", children: ["spark"], immune: [], camo: false },
-  flare: { hp: 1, speed: 114, radius: 10, color: "#ffe14a", children: ["ember"], immune: [], camo: false },
-  cinder: { hp: 1, speed: 142, radius: 11, color: "#ff4d9a", children: ["flare"], immune: [], camo: false },
-  plate: { hp: 1, speed: 48, radius: 13, color: "#d5dee6", children: ["flare", "flare"], immune: ["pierce"], camo: false },
-  glimmer: { hp: 1, speed: 102, radius: 10, color: "#c084fc", children: ["ember"], immune: [], camo: true },
-  geode: { hp: 12, speed: 54, radius: 16, color: "#ff9f1c", children: ["plate", "plate"], immune: [], camo: false },
-  monolith: { hp: 180, speed: 30, radius: 26, color: "#b388ff", children: ["geode", "geode", "geode", "geode"], immune: [], camo: false },
+  mote: { hp: 1, speed: 88, radius: 7, color: "#ffffff", children: [], immune: [], camo: false },
+  spark: { hp: 1, speed: 108, radius: 8, color: "#5ce1ff", children: ["mote"], immune: [], camo: false },
+  ember: { hp: 1, speed: 126, radius: 9, color: "#39ff14", children: ["spark"], immune: [], camo: false },
+  flare: { hp: 1, speed: 148, radius: 10, color: "#ffe14a", children: ["ember"], immune: [], camo: false },
+  cinder: { hp: 1, speed: 172, radius: 11, color: "#ff4d9a", children: ["flare"], immune: [], camo: false },
+  plate: { hp: 1, speed: 70, radius: 13, color: "#d5dee6", children: ["flare", "flare"], immune: ["pierce"], camo: false },
+  bulwark: { hp: 12, speed: 58, radius: 15, color: "#7f8c99", children: ["plate"], immune: ["pierce"], camo: false },
+  glimmer: { hp: 1, speed: 132, radius: 10, color: "#c084fc", children: ["ember"], immune: [], camo: true },
+  geode: { hp: 12, speed: 48, radius: 16, color: "#ff9f1c", children: ["plate", "plate"], immune: [], camo: false },
+  spire: { hp: 48, speed: 40, radius: 18, color: "#d7c4ff", children: ["plate", "plate"], immune: [], camo: false },
+  monolith: { hp: 162, speed: 34, radius: 26, color: "#b388ff", children: ["geode", "geode"], immune: [], camo: false },
 };
 
 const TOWERS = {
@@ -103,11 +103,11 @@ const TOWERS = {
     name: "Quill",
     hotkey: "1",
     cost: 150,
-    role: "Fast bolts. Plate shrugs them off.",
-    blurb: "Fires a fast bolt. It pops one soft layer at a time. Plate shrugs the bolt off, and it cannot see a Glimmer.",
+    role: "Fast bolts. Short reach.",
+    blurb: "The fast gun, with a short reach. The swift path shreds a file while the foe stays in front of it. The heavy path bites a thick body, and still does 1 to anything thin. It shatters on Plate and cannot see a Glimmer.",
     attack: "bolt",
-    range: 118,
-    cooldown: 0.42,
+    range: 76,
+    cooldown: 0.2,
     damage: 1,
     pierce: 1,
     shotSpeed: 580,
@@ -116,12 +116,18 @@ const TOWERS = {
     bolts: 1,
     upgrades: {
       A: [
-        { name: "Swift Fletching", cost: 90, text: "Shoots much faster.", fx: { cooldown: 0.28 } },
-        { name: "Twin Quill", cost: 170, text: "A second bolt flies with the first.", fx: { bolts: 2 } },
+        { name: "Swift Fletching", cost: 90, text: "Shoots much faster at that one foe.", fx: { cooldown: 0.16 } },
+        { name: "Twin Quill", cost: 170, text: "A second bolt into the same foe.", fx: { bolts: 2 } },
+        { name: "Tripoint", cost: 360, text: "Three bolts, a little faster. Still one foe.", fx: { bolts: 3, cooldown: 0.13 } },
+        { name: "Quickshaft", cost: 530, text: "The same three bolts, much sooner.", fx: { cooldown: 0.11 } },
+        { name: "Stormquill", cost: 700, text: "Four bolts into that one foe, very fast.", fx: { bolts: 4, cooldown: 0.11 } },
       ],
       B: [
-        { name: "Longnib", cost: 110, text: "Longer reach, and the bolt passes through.", fx: { range: 170, pierce: 2 } },
-        { name: "Skewer", cost: 210, text: "The bolt runs through a whole file.", fx: { pierce: 6 } },
+        { name: "Longnib", cost: 110, text: "A little further. Still a short reach.", fx: { range: 88 } },
+        { name: "Deepnib", cost: 210, text: "Damage 3 to a thick body. A small foe still takes 1.", fx: { thick: 3 } },
+        { name: "Gorepoint", cost: 400, text: "Damage 8 to a thick body.", fx: { thick: 8, cooldown: 0.32 } },
+        { name: "Spitshaft", cost: 650, text: "Damage 14 when the body is at least that thick.", fx: { thick: 14, range: 96, cooldown: 0.4 } },
+        { name: "Heartspike", cost: 1100, text: "Damage 18 when the body is at least that thick. Anything thinner takes 1.", fx: { thick: 18, range: 96, cooldown: 0.36 } },
       ],
     },
   },
@@ -129,13 +135,13 @@ const TOWERS = {
     name: "Kiln",
     hotkey: "2",
     cost: 260,
-    role: "Bursting pots. Cracks Plate.",
-    blurb: "Throws a pot that bursts on the road. The blast cracks Plate and catches a pack. It cannot see a Glimmer.",
+    role: "Blast a pack. Cracks Plate.",
+    blurb: "Cracks Plate. A hot, wide pot deletes a thick clump. A volley of small pots steps down a spaced file. A single thick body is still the quill's work. It cannot see a Glimmer.",
     attack: "bomb",
-    range: 150,
-    cooldown: 1.18,
+    range: 124,
+    cooldown: 1.05,
     damage: 1,
-    splash: 54,
+    splash: 70,
     shotSpeed: 260,
     damageType: "blast",
     sees: false,
@@ -143,36 +149,49 @@ const TOWERS = {
     burn: 0,
     upgrades: {
       A: [
-        { name: "Wide Mouth", cost: 150, text: "A wider blast.", fx: { splash: 82 } },
-        { name: "Scorch", cost: 250, text: "Whatever survives keeps burning.", fx: { burn: 2.1 } },
+        { name: "Wide Mouth", cost: 150, text: "A wider blast.", fx: { splash: 96 } },
+        { name: "Scorch", cost: 250, text: "Whatever survives keeps burning.", fx: { burn: 3.2 } },
+        { name: "Kilnbelly", cost: 420, text: "Each pot hits for 2 and spreads further.", fx: { splash: 120, damage: 2 } },
+        { name: "Cinderbath", cost: 680, text: "Damage 3. The burn lasts longer.", fx: { splash: 142, damage: 3, burn: 5 } },
+        { name: "Magma Mouth", cost: 980, text: "Damage 4 across a wide blast.", fx: { splash: 168, damage: 4, burn: 6.5 } },
       ],
       B: [
-        { name: "Bellows", cost: 140, text: "Loads the next pot sooner.", fx: { cooldown: 0.78 } },
+        { name: "Bellows", cost: 140, text: "Loads the next pot sooner.", fx: { cooldown: 0.82 } },
         { name: "Double Pot", cost: 230, text: "Two pots, one volley.", fx: { bombs: 2 } },
+        { name: "Triple Pot", cost: 400, text: "Three pots, loaded sooner.", fx: { bombs: 3, cooldown: 0.64 } },
+        { name: "Drumfire", cost: 640, text: "Four pots in the volley.", fx: { bombs: 4, cooldown: 0.5 } },
+        { name: "Volley", cost: 920, text: "Six pots, and the kiln barely waits.", fx: { bombs: 6, cooldown: 0.4 } },
       ],
     },
   },
   prism: {
     name: "Prism",
     hotkey: "3",
-    cost: 340,
-    role: "Magic beam. Sees Glimmer.",
-    blurb: "Fires a magic beam. This is the tower that can see a Glimmer.",
+    cost: 260,
+    role: "Long beam. Sees Glimmer.",
+    blurb: "The only tower that sees a Glimmer. One path is the hard beam, for a body that takes a while to kill. The other reaches further, and from Beacon on it shows Glimmers to every tower. Magic cracks Plate.",
     attack: "beam",
-    range: 136,
-    cooldown: 0.64,
+    range: 150,
+    cooldown: 0.78,
     damage: 1,
     damageType: "magic",
     sees: true,
     reveal: false,
+    revealTime: 0.3,
     upgrades: {
       A: [
         { name: "Bright Beam", cost: 180, text: "Skips a layer. Damage 2.", fx: { damage: 2 } },
         { name: "Lance", cost: 300, text: "Skips two layers. Damage 3.", fx: { damage: 3 } },
+        { name: "Sever", cost: 560, text: "Damage 5. One beam, one foe.", fx: { damage: 5, cooldown: 0.7 } },
+        { name: "White Ray", cost: 900, text: "Damage 8 into that foe.", fx: { damage: 8, cooldown: 0.64 } },
+        { name: "Lancespire", cost: 1400, text: "Damage 12. Still one foe at a time.", fx: { damage: 12, cooldown: 0.58 } },
       ],
       B: [
-        { name: "Far Lens", cost: 160, text: "A much longer beam.", fx: { range: 210 } },
+        { name: "Far Lens", cost: 160, text: "A much longer beam.", fx: { range: 160 } },
         { name: "Beacon", cost: 260, text: "Glimmers in range are revealed to every tower.", fx: { reveal: true } },
+        { name: "Lantern", cost: 480, text: "Further reach. The reveal lingers.", fx: { range: 175, revealTime: 0.7, damage: 2 } },
+        { name: "Procession", cost: 760, text: "A long beam, and the reveal holds.", fx: { range: 185, revealTime: 1, damage: 2 } },
+        { name: "Daybreak", cost: 1200, text: "A long reach down the road. Glimmers stay revealed.", fx: { range: 200, revealTime: 1.4, damage: 3 } },
       ],
     },
   },
@@ -180,26 +199,33 @@ const TOWERS = {
     name: "Briar",
     hotkey: "4",
     cost: 100,
-    role: "Slows the road, then pricks it.",
-    blurb: "Spreads a green tangle over the road. Anything inside walks at about two thirds of its pace, and the thorns prick it. Plate shrugs the prick off, but still slows. It cannot see a Glimmer.",
+    role: "Slows the road for the quill.",
+    blurb: "The partner for a short quill. A root holds one thick body still. A clinging slow keeps a whole file walking slowly after they leave. The prick is weak and will not crack Plate. It cannot see a Glimmer.",
     attack: "aura",
-    range: 84,
-    cooldown: 0.5,
+    range: 92,
+    cooldown: 2.2,
     damage: 1,
     damageType: "pierce",
     sees: false,
-    slow: 0.62,
-    slowDur: 0.4,
+    slow: 0.5,
+    slowDur: 0.7,
     root: 0,
-    aura: 0.5,
+    rootCd: 3.3,
+    aura: 2.2,
     upgrades: {
       A: [
-        { name: "Sap", cost: 70, text: "A heavier slow.", fx: { slow: 0.42 } },
-        { name: "Root", cost: 130, text: "Pins the strongest foe in the tangle.", fx: { root: 1.15 } },
+        { name: "Sap", cost: 70, text: "A heavier slow.", fx: { slow: 0.4 } },
+        { name: "Root", cost: 130, text: "Pins the strongest foe in the tangle.", fx: { root: 0.7 } },
+        { name: "Taproot", cost: 240, text: "The pin lasts longer.", fx: { slow: 0.38, root: 0.9 } },
+        { name: "Holdfast", cost: 420, text: "A longer pin, a little sooner.", fx: { root: 1.05, rootCd: 2.8 } },
+        { name: "Worldroot", cost: 700, text: "Holds the strongest body, then lets it creep.", fx: { slow: 0.42, root: 1.15, rootCd: 2.6 } },
       ],
       B: [
-        { name: "Thorns", cost: 70, text: "The tangle bites harder.", fx: { damage: 2 } },
-        { name: "Ironbarb", cost: 140, text: "Barbs crack Plate.", fx: { damageType: "blast", damage: 2 } },
+        { name: "Thorns", cost: 70, text: "Pricks a little faster. Still a light bite.", fx: { aura: 1.5 } },
+        { name: "Hookthorn", cost: 140, text: "The slow clings on after they leave the tangle.", fx: { slowDur: 1.8, slow: 0.5 } },
+        { name: "Barbcoil", cost: 240, text: "The prick comes sooner. The slow clings longer.", fx: { aura: 1.05, slowDur: 2.2 } },
+        { name: "Snareline", cost: 420, text: "A faster prick. The slow clings further down the road.", fx: { aura: 0.75, slowDur: 2.8, slow: 0.5 } },
+        { name: "Clutchthorn", cost: 700, text: "The tangle bites often, and the slow follows them down the road.", fx: { aura: 0.55, slowDur: 3.4, slow: 0.5 } },
       ],
     },
   },
@@ -207,26 +233,136 @@ const TOWERS = {
 
 const TOWER_ORDER = ["quill", "kiln", "prism", "briar"];
 
-// Twenty waves. Gold from a perfect clear equals total hit points popped.
+// The first twenty waves are authored. Popping pays 1 gold per hit point, and a
+// cleared wave also pays `pay`. The file before the first Plate, and the file
+// before the first Glimmer, pays for that tower even if the purse was empty.
+// Wave 19 rehearses the Monolith. The road does not end there.
 const WAVES = [
-  { hint: "Quills are enough. Build where the road folds back on itself.", groups: [{ type: "mote", count: 14, gap: 0.48 }] },
-  { groups: [{ type: "mote", count: 18, gap: 0.4 }] },
-  { groups: [{ type: "mote", count: 10, gap: 0.36 }, { type: "spark", count: 8, gap: 0.42 }] },
-  { groups: [{ type: "spark", count: 16, gap: 0.36 }] },
-  { groups: [{ type: "spark", count: 8, gap: 0.32 }, { type: "ember", count: 10, gap: 0.4 }] },
-  { groups: [{ type: "ember", count: 8, gap: 0.34 }, { type: "flare", count: 8, gap: 0.4 }] },
-  { hint: "Plate shrugs off quills. Crack it with a kiln or a prism.", groups: [{ type: "plate", count: 5, gap: 0.85 }] },
-  { groups: [{ type: "flare", count: 14, gap: 0.32 }, { type: "spark", count: 8, gap: 0.28 }] },
-  { hint: "Glimmers hide from quills and kilns. A prism can see them.", groups: [{ type: "glimmer", count: 8, gap: 0.55 }, { type: "ember", count: 6, gap: 0.36 }] },
-  { groups: [{ type: "flare", count: 8, gap: 0.3 }, { type: "plate", count: 6, gap: 0.7 }, { type: "glimmer", count: 4, gap: 0.5 }] },
-  { groups: [{ type: "cinder", count: 14, gap: 0.32 }] },
-  { groups: [{ type: "plate", count: 8, gap: 0.55 }, { type: "cinder", count: 8, gap: 0.3 }] },
-  { hint: "Geodes are thick. What they shed still has to be popped.", groups: [{ type: "geode", count: 3, gap: 1.1 }, { type: "flare", count: 8, gap: 0.28 }] },
-  { groups: [{ type: "glimmer", count: 10, gap: 0.4 }, { type: "cinder", count: 10, gap: 0.28 }] },
-  { groups: [{ type: "geode", count: 5, gap: 0.95 }, { type: "plate", count: 6, gap: 0.45 }] },
-  { groups: [{ type: "plate", count: 10, gap: 0.42 }, { type: "glimmer", count: 8, gap: 0.36 }] },
-  { groups: [{ type: "geode", count: 6, gap: 0.8 }, { type: "cinder", count: 12, gap: 0.26 }] },
-  { groups: [{ type: "geode", count: 8, gap: 0.7 }, { type: "plate", count: 8, gap: 0.36 }] },
-  { groups: [{ type: "cinder", count: 12, gap: 0.24 }, { type: "glimmer", count: 8, gap: 0.32 }, { type: "geode", count: 8, gap: 0.62 }] },
-  { hint: "The Monolith. Slow it, crack it, and do not let it reach the gate.", groups: [{ type: "monolith", count: 1, gap: 0.5 }, { type: "geode", count: 4, gap: 0.85 }, { type: "plate", count: 8, gap: 0.4 }] },
+  { pay: 70, hint: "A quill chews one foe at a time. The bend is where it keeps firing.", groups: [{ type: "mote", count: 16, gap: 0.45 }] },
+  { pay: 70, groups: [{ type: "spark", count: 12, gap: 0.3 }] },
+  { pay: 70, groups: [{ type: "mote", count: 8, gap: 0.28 }, { type: "spark", count: 8, gap: 0.26 }, { type: "ember", count: 6, gap: 0.3 }] },
+  { pay: 80, hint: "The next file pays for a kiln. Plates follow it.", groups: [{ type: "ember", count: 14, gap: 0.28 }] },
+  { pay: 210, groups: [{ type: "flare", count: 16, gap: 0.34 }] },
+  { pay: 40, hint: "Plate shrugs off quills. Crack it with a kiln.", groups: [{ type: "plate", count: 3, gap: 1.1 }] },
+  { pay: 60, groups: [{ type: "flare", count: 10, gap: 0.32 }, { type: "spark", count: 10, gap: 0.28 }] },
+  { pay: 210, hint: "This file pays for a prism. Glimmers follow it.", groups: [{ type: "ember", count: 10, gap: 0.34 }, { type: "flare", count: 8, gap: 0.4 }] },
+  { pay: 50, hint: "Glimmers hide from quills and kilns. A prism can see them.", groups: [{ type: "glimmer", count: 4, gap: 1.4 }, { type: "ember", count: 4, gap: 0.5 }] },
+  { pay: 50, groups: [{ type: "flare", count: 8, gap: 0.32 }, { type: "plate", count: 5, gap: 0.75 }] },
+  { pay: 40, hint: "Cinders are fast. A wider blast, or a second pot, catches the rush.", groups: [{ type: "cinder", count: 12, gap: 0.28 }] },
+  { pay: 40, groups: [{ type: "cinder", count: 10, gap: 0.5 }] },
+  { pay: 40, hint: "A tight pack of Plate. Faster pots crack more of them.", groups: [{ type: "plate", count: 8, gap: 0.3 }] },
+  { pay: 190, hint: "A quill chews a Geode's shell. The pay is for a Beacon: the next Glimmers are too many for one beam.", groups: [{ type: "geode", count: 2, gap: 1.3 }, { type: "spark", count: 8, gap: 0.3 }] },
+  { pay: 30, hint: "More Glimmers than one beam can chew. A Beacon lets the others see.", groups: [{ type: "glimmer", count: 12, gap: 0.34 }, { type: "cinder", count: 8, gap: 0.3 }] },
+  { pay: 20, hint: "A Spire is thick. A heavy quill chews it. It sheds Plate.", groups: [{ type: "spire", count: 1, gap: 0.5 }, { type: "flare", count: 8, gap: 0.32 }] },
+  { groups: [{ type: "geode", count: 2, gap: 1.05 }, { type: "plate", count: 6, gap: 0.48 }, { type: "cinder", count: 8, gap: 0.3 }] },
+  { groups: [{ type: "spire", count: 1, gap: 0.4 }, { type: "geode", count: 2, gap: 1.0 }, { type: "plate", count: 4, gap: 0.55 }, { type: "glimmer", count: 6, gap: 0.4 }, { type: "cinder", count: 4, gap: 0.32 }] },
+  { hint: "One step smaller than the Monolith. If this leaks, the Monolith will.", groups: [{ type: "spire", count: 1, gap: 0.4 }, { type: "geode", count: 3, gap: 0.9 }, { type: "plate", count: 5, gap: 0.5 }, { type: "glimmer", count: 8, gap: 0.36 }, { type: "cinder", count: 6, gap: 0.3 }] },
+  { hint: "The Monolith walks. A quill bites, a prism tracks it, a kiln cracks what it sheds.", groups: [{ type: "monolith", count: 1, gap: 0.5 }, { type: "plate", count: 5, gap: 0.5 }, { type: "glimmer", count: 8, gap: 0.36 }, { type: "cinder", count: 6, gap: 0.3 }] },
 ];
+
+// Waves 21 through 200 are this curve. Wave 201 and after use the same curve
+// with no cap, so the road keeps getting harder. A group `hp` replaces that
+// body's own hit points and leaves its children alone. Thick shells and
+// Bulwarks grow faster than a rank-2 tower can chew, which is what the later
+// ranks are for. Swarm counts grow slower, so a handful of grown towers beat
+// a verge full of base ones, and still fall behind if the ranks stop.
+const LATE_KINDS = ["rush", "plates", "glimmers", "boss", "file", "mixed", "bulwark", "parade"];
+
+function lateGap(value, floor) {
+  return Math.round(Math.max(floor, value) * 100) / 100;
+}
+
+function lateCount(base, step, per, cap) {
+  return Math.max(1, Math.min(cap, Math.round(base + step * per)));
+}
+
+function snapThick(hp) {
+  return Math.max(36, Math.round(hp / 36) * 36);
+}
+
+function lateBossHp(n) {
+  const step = Math.max(0, n - 20);
+  // Tuned for a defence spread along the road. A shell should survive the
+  // opening bend and pop further down, where the children become the cleanup.
+  return snapThick(420 + step * 13 + step * step * 0.1);
+}
+
+function lateBulwarkHp(n) {
+  const step = Math.max(0, n - 20);
+  return Math.round(18 + step * 1.5 + step * step * 0.015);
+}
+
+function latePay(n) {
+  const step = n - 20;
+  if (step <= 20) return 110;
+  if (step <= 60) return 150;
+  if (step <= 120) return 190;
+  return 230;
+}
+
+function lateHint(kind) {
+  if (kind === "boss" || kind === "parade") return "A thicker shell. A heavy quill chews it. A briar holds it.";
+  if (kind === "glimmers") return "More Glimmers than one beam can chew. A Beacon lets the others see.";
+  if (kind === "bulwark") return "Pierce will not crack a Bulwark. A hotter kiln will.";
+  if (kind === "plates") return "A longer plate file. A hotter blast cracks more of it.";
+  if (kind === "rush") return "A fast file. Quicker pots catch more of it.";
+  if (kind === "file") return "A spaced file. A wider burn finishes what the pot missed.";
+  if (kind === "mixed") return "Plates, Glimmers, and a fast file. All four towers.";
+  return "";
+}
+
+function generatedWave(n) {
+  const step = n - 20;
+  const kind = LATE_KINDS[(n - 21) % LATE_KINDS.length];
+  const groups = [];
+  if (kind === "rush") {
+    groups.push({ type: "cinder", count: lateCount(12, step, 0.38, 80), gap: lateGap(0.36 - step * 0.001, 0.16) });
+    if (step > 24) groups.push({ type: "plate", count: lateCount(2, step, 0.04, 14), gap: 0.55 });
+  } else if (kind === "plates") {
+    groups.push({ type: "plate", count: lateCount(8, step, 0.16, 40), gap: lateGap(0.34 - step * 0.0006, 0.2) });
+    groups.push({ type: "flare", count: lateCount(6, step, 0.08, 24), gap: 0.3 });
+  } else if (kind === "glimmers") {
+    groups.push({ type: "glimmer", count: lateCount(8, step, 0.22, 48), gap: lateGap(0.36 - step * 0.0007, 0.18) });
+    groups.push({ type: "cinder", count: lateCount(6, step, 0.1, 28), gap: 0.32 });
+  } else if (kind === "boss") {
+    groups.push({ type: "monolith", count: 1, gap: 0.5, hp: lateBossHp(n) });
+    groups.push({ type: "plate", count: lateCount(2, step, 0.04, 10), gap: 0.7 });
+    groups.push({ type: "spark", count: lateCount(6, step, 0.06, 20), gap: 0.28 });
+  } else if (kind === "file") {
+    groups.push({ type: "cinder", count: lateCount(10, step, 0.28, 60), gap: lateGap(0.5 - step * 0.0008, 0.28) });
+    groups.push({ type: "flare", count: lateCount(6, step, 0.06, 20), gap: 0.4 });
+  } else if (kind === "mixed") {
+    groups.push({ type: "plate", count: lateCount(4, step, 0.07, 18), gap: 0.46 });
+    groups.push({ type: "glimmer", count: lateCount(6, step, 0.09, 28), gap: 0.34 });
+    groups.push({ type: "cinder", count: lateCount(5, step, 0.08, 24), gap: 0.3 });
+    if (step >= 40) groups.push({ type: "monolith", count: 1, gap: 0.5, hp: snapThick(lateBossHp(n) * 0.62) });
+  } else if (kind === "bulwark") {
+    groups.push({
+      type: "bulwark",
+      count: lateCount(4, step, 0.05, 12),
+      gap: lateGap(0.42 - step * 0.0005, 0.24),
+      hp: lateBulwarkHp(n),
+    });
+    groups.push({ type: "cinder", count: lateCount(4, step, 0.06, 16), gap: 0.34 });
+  } else {
+    groups.push({ type: "monolith", count: 1, gap: 0.5, hp: snapThick(lateBossHp(n) * 1.12) });
+    groups.push({ type: "bulwark", count: lateCount(2, step, 0.025, 6), gap: 0.6, hp: Math.round(lateBulwarkHp(n) * 0.85) });
+    groups.push({ type: "glimmer", count: lateCount(6, step, 0.07, 22), gap: 0.36 });
+    groups.push({ type: "cinder", count: lateCount(4, step, 0.05, 16), gap: 0.32 });
+  }
+  return { pay: latePay(n), hint: lateHint(kind), groups: groups };
+}
+
+function waveDef(n) {
+  if (n >= 1 && n <= WAVES.length) return WAVES[n - 1];
+  return generatedWave(n);
+}
+
+function waveAt(index) {
+  return waveDef(index + 1);
+}
+
+function groupRbe(group) {
+  const bonus = group.hp ? Math.max(0, group.hp - ENEMIES[group.type].hp) : 0;
+  return group.count * (typeRbe(group.type) + bonus);
+}

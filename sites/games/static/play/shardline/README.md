@@ -1,6 +1,6 @@
 # Shardline
 
-A browser tower defence. Four roads, twenty waves, four towers. The opening screen asks which road to hold.
+A browser tower defence. Four roads, four towers, and a road that does not end. The opening screen asks which road to hold.
 
 Open `index.html` in Chrome, Edge, or Firefox. The game is static files: no build, no server. If a browser refuses the scripts from a `file://` address, run a local server in this folder:
 
@@ -12,16 +12,18 @@ Then open `http://localhost:8765`.
 
 ## How to play
 
-You have 50 lives and 650 gold. Enemies walk the road. Anything that leaves the gate costs lives equal to the layers still inside it. Popping a layer pays 1 gold. Four roads share the same twenty waves. Pick one on the opening screen. Each road starts at 50 lives and 650 gold, and clearing wave 20 ends that road.
+You have 50 lives and 650 gold. Enemies walk the road. Anything that leaves the gate costs lives equal to the layers still inside it. Popping a layer pays 1 gold, and a wave you survive also pays a round purse, so most quiets have something to buy. The file before the first Plate pays for a kiln. The file before the first Glimmer pays for a prism. Four roads share the waves. The first twenty are a lesson. After that the files keep coming, and they keep getting harder. Pick one road on the opening screen. Each road starts at 50 lives and 650 gold. The run ends when the gate breaks.
 
-- **Quill** — fast pierce. It shatters on Plate.
-- **Kiln** — a pot of blast. It cracks Plate and splashes a pack. It cannot see Glimmer.
-- **Prism** — a magic beam. It sees Glimmer. Its Beacon upgrade reveals Glimmer to every other tower.
-- **Briar** — a green tangle on the road. Anything inside walks slower, and the thorns prick it. Plate shrugs the prick off.
+- **Quill** — the fast gun, and a short reach. The swift path shreds a file. The heavy path bites a thick body and still does 1 to anything thin. It shatters on Plate and cannot see Glimmer.
+- **Kiln** — cracks Plate. A hot pot deletes a thick clump. A volley of small pots steps along a spaced file. It cannot see Glimmer.
+- **Prism** — the only tower that sees Glimmer. One path is the hard beam for a single body. The other reaches further, and Beacon shows Glimmer to every other tower. Magic cracks Plate.
+- **Briar** — the partner for a short quill. A root holds one thick body still. A clinging slow keeps a whole file walking slowly. The prick is light and will not crack Plate.
 
-Each tower has two upgrade paths. Buying one locks the other. Sell returns 70% of what you spent.
+Each tower has two upgrade paths and five ranks. Buying one path locks the other. The later ranks are how a tower keeps up, so the verge does not have to fill with base towers. Sell returns the full cost.
 
 Building happens before the round. Pick a tower and a card on the left of the board says what it does. Space sends the wave, and from then until the road is clear there is nothing to click: the towers play it out. Gold from that wave is spent in the next quiet. If the gate breaks, replay returns to the quiet before that wave, with the towers, gold, and lives from the moment it was sent. A tower can stand on any grass cell whose centre is off the road. X changes speed. 1–4 pick a tower. Esc cancels.
+
+Autoplay watches a practised defence. On the opening screen, Watch this road starts the road under the pointer. During a run, the Autoplay button (or A) takes the quiet: it places and upgrades, then sends. It begins at 2×. Turn it off to take the road back. Pause and the speed button still work.
 
 ## What this is modelled on
 
@@ -43,4 +45,4 @@ Shardline does not use Ninja Kiwi's or Ironhide's names, art, or characters. It 
 
 ## Tests
 
-Open `tests/run.html`. It checks layer-skipping, Plate, Glimmer, selling, targeting, and whether a scripted defence can finish the road.
+Open `tests/run.html`. It checks layer-skipping, Plate, Glimmer, selling, targeting, the first twenty waves, and that the road keeps climbing after them.
