@@ -243,10 +243,10 @@ function immuneTo(enemy, type) {
   return enemy.immune.indexOf(type) !== -1;
 }
 
-function burst(game, x, y, color, n) {
+function burst(game, x, y, color, n, reach) {
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + hash(game.nextId, i);
-    const sp = 30 + hash(i, n) * 50;
+    const sp = reach ? (reach / 0.42) * (0.35 + hash(i, n) * 0.75) : 30 + hash(i, n) * 50;
     game.particles.push({
       x, y,
       vx: Math.cos(a) * sp,
@@ -403,14 +403,17 @@ function fire(game, tower, stats, target) {
     return;
   }
   if (stats.attack === "bomb") {
-    // Extra pots step down the road, further apart than the blast, so a file
-    // catches several and a tight pack still takes one. A heavy pot is the
-    // pack tool. A volley is the file tool.
+    // The centre of the volley meets the foe. Spare pots land behind it and
+    // ahead of it, further apart than one blast, so a file is caught on both
+    // sides. A heavy pot is the pack tool. A volley is the file tool.
     const step = stats.bombs > 1 ? Math.max(96, Math.round((stats.splash || 70) * 1.5)) : 0;
+    const dist = Math.max(1, Math.hypot(target.x - tower.x, target.y - tower.y));
+    const lead = Math.min(0.55, dist / stats.shotSpeed);
+    const center = target.dist + target.speed * speedMul(target, game.time) * lead;
+    const mid = (stats.bombs - 1) / 2;
     for (let i = 0; i < stats.bombs; i++) {
-      const aim = i === 0
-        ? aimAt(game, tower, target, stats.shotSpeed)
-        : pointAt(game.path, Math.min(game.path.length - 1, target.dist + i * step));
+      const at = Math.max(0, Math.min(game.path.length - 1, center + (i - mid) * step));
+      const aim = pointAt(game.path, at);
       const tx = aim.x;
       const ty = aim.y;
       const travel = Math.max(0.28, Math.hypot(tx - tower.x, ty - tower.y) / stats.shotSpeed);
@@ -444,7 +447,9 @@ function fire(game, tower, stats, target) {
 
 function explode(game, shot) {
   shot.alive = false;
-  burst(game, shot.tx, shot.ty, "#ffb15a", 10);
+  const splash = shot.splash || 70;
+  burst(game, shot.tx, shot.ty, "#ffb15a", Math.round(6 + splash / 24), splash);
+  game.beams.push({ x1: shot.tx, y1: shot.ty, life: 0.38, max: 0.38, ring: splash });
   for (const enemy of game.enemies.slice()) {
     if (!enemy.alive) continue;
     if (!visible(game, enemy, shot.sees)) continue;
@@ -583,6 +588,16 @@ function flyToward(drone, x, y, speed, dt) {
   return false;
 }
 
+// Nose at a point. A step shorter than this leaves the last facing alone.
+function faceAt(drone, x, y) {
+  const dx = x - drone.x;
+  const dy = y - drone.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist <= 0.5) return;
+  drone.fx = dx / dist;
+  drone.fy = dy / dist;
+}
+
 function nearestRoad(game, x, y) {
   let best = Infinity;
   let rx = 0;
@@ -631,13 +646,6 @@ function flyClear(game, drone, x, y, speed, dt) {
   }
   const step = Math.min(dist, speed * dt);
   const moved = shoveOffRoad(game, drone.x + (dx / dist) * step, drone.y + (dy / dist) * step);
-  const mx = moved.x - drone.x;
-  const my = moved.y - drone.y;
-  const span = Math.hypot(mx, my);
-  if (span > 0.01) {
-    drone.fx = mx / span;
-    drone.fy = my / span;
-  }
   drone.x = moved.x;
   drone.y = moved.y;
   return false;
@@ -729,16 +737,20 @@ function updateDrones(game, tower, stats, dt) {
       if (!next) continue;
       drone.state = "chase";
       drone.targetId = next.id;
+      faceAt(drone, next.x, next.y);
       continue;
     }
     const target = enemyById(game, drone.targetId);
     if (!target) {
       drone.state = "return";
       drone.targetId = 0;
+      const home = droneHome(game, tower, index, tower.drones.length);
+      faceAt(drone, home.x, home.y);
       continue;
     }
     const perch = dronePerch(game, target, drone);
     flyClear(game, drone, perch.x, perch.y, speed, dt);
+    faceAt(drone, target.x, target.y);
     drone.cooldown -= dt;
     if (drone.cooldown > 0) continue;
     if (Math.hypot(drone.x - target.x, drone.y - target.y) > gun) continue;
@@ -748,6 +760,8 @@ function updateDrones(game, tower, stats, dt) {
     if (!target.alive) {
       drone.state = "return";
       drone.targetId = 0;
+      const home = droneHome(game, tower, index, tower.drones.length);
+      faceAt(drone, home.x, home.y);
     }
   }
 }

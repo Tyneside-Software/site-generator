@@ -209,20 +209,23 @@ function drawKiln(ctx, tower, stats, now) {
   roundRect(ctx, tower.x - 14, tower.y - 8, 28, 18, 4);
   ctx.fill();
   ctx.stroke();
+  const wide = Math.max(0, (stats.splash || 70) - 70);
+  const pot = 12 + wide / 16;
   ctx.fillStyle = "#ff9f1c";
   ctx.beginPath();
-  ctx.arc(tower.x, tower.y - 6, 12, Math.PI, 0);
+  ctx.arc(tower.x, tower.y - 6, pot, Math.PI, 0);
   ctx.fill();
   ctx.fillStyle = "#1a1008";
-  roundRect(ctx, tower.x + 6, tower.y - 22, 6, 14, 1);
+  roundRect(ctx, tower.x + pot * 0.5, tower.y - 10 - pot, 6, pot + 2, 1);
   ctx.fill();
   const hot = now - tower.fired < 0.18;
   ctx.fillStyle = hot ? "#ffe14a" : "#ff6a00";
   ctx.beginPath();
-  ctx.ellipse(tower.x - 2, tower.y, 6, 5, 0, 0, Math.PI * 2);
+  ctx.ellipse(tower.x - 2, tower.y, 6 + wide / 22, 5 + wide / 28, 0, 0, Math.PI * 2);
   ctx.fill();
-  if (stats.splash > 70) {
-    ctx.strokeStyle = "rgba(255, 225, 74, 0.85)";
+  if (wide > 0) {
+    ctx.strokeStyle = "rgba(255, 225, 74, 0.9)";
+    ctx.lineWidth = 1.5 + wide / 80;
     ctx.stroke();
   }
 }
@@ -391,7 +394,7 @@ function drawHive(ctx, tower, stats, now) {
 }
 
 function drawDroneBody(ctx, x, y, fx, fy) {
-  const ang = Math.atan2(fy || 0, fx || 1);
+  const ang = Math.hypot(fx, fy) > 0.01 ? Math.atan2(fy, fx) : 0;
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(ang);
@@ -470,6 +473,79 @@ function coreColor(enemy) {
   return ENEMIES[enemy.childTypes[0]].color;
 }
 
+function drawCairn(ctx, enemy, x, y) {
+  ctx.fillStyle = "#6a3d22";
+  ctx.beginPath();
+  ctx.ellipse(x, y + 6, enemy.radius * 1.15, enemy.radius * 0.55, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = enemy.color;
+  ctx.beginPath();
+  ctx.ellipse(x - 8, y - 2, enemy.radius * 0.72, enemy.radius * 0.48, -0.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(x + 10, y - 4, enemy.radius * 0.55, enemy.radius * 0.4, 0.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#f0c48a";
+  ctx.beginPath();
+  ctx.ellipse(x, y - 10, enemy.radius * 0.42, enemy.radius * 0.28, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#3a2012";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x - 6, y - 8);
+  ctx.lineTo(x + 2, y + 6);
+  ctx.moveTo(x + 8, y - 6);
+  ctx.lineTo(x + 4, y + 8);
+  ctx.stroke();
+}
+
+function drawPyre(ctx, enemy, x, y, now) {
+  const flicker = 2 + Math.sin(now * 9 + enemy.id) * 2;
+  ctx.fillStyle = "#7a240c";
+  ctx.beginPath();
+  ctx.ellipse(x, y + 8, enemy.radius * 0.7, enemy.radius * 0.28, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = enemy.color;
+  ctx.beginPath();
+  ctx.moveTo(x, y - enemy.radius - flicker);
+  ctx.lineTo(x + enemy.radius * 0.7, y + 8);
+  ctx.lineTo(x - enemy.radius * 0.7, y + 8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#ffb15a";
+  ctx.beginPath();
+  ctx.moveTo(x, y - enemy.radius * 0.55 - flicker);
+  ctx.lineTo(x + 6, y + 6);
+  ctx.lineTo(x - 6, y + 6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#ffe14a";
+  ctx.beginPath();
+  ctx.arc(x, y + 2, 3.5, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawPillar(ctx, enemy, x, y) {
+  const h = enemy.radius * 2.4;
+  const w = enemy.radius * 0.7;
+  const g = ctx.createLinearGradient(x, y - h, x, y + enemy.radius);
+  g.addColorStop(0, "#e8f4ff");
+  g.addColorStop(0.45, enemy.color);
+  g.addColorStop(1, "#243044");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(x, y - h);
+  ctx.lineTo(x + w, y - h + 10);
+  ctx.lineTo(x + w * 0.8, y + enemy.radius);
+  ctx.lineTo(x - w * 0.8, y + enemy.radius);
+  ctx.lineTo(x - w, y - h + 10);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "#d5e6f5";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+}
+
 function drawEnemy(ctx, game, enemy) {
   const bob = enemy.type === "monolith" ? 0 : Math.sin(game.time * 5 + enemy.id) * 1.2;
   const x = enemy.x;
@@ -539,6 +615,12 @@ function drawEnemy(ctx, game, enemy) {
     ctx.lineTo(x - 14, y + 2);
     ctx.closePath();
     ctx.fill();
+  } else if (enemy.type === "cairn") {
+    drawCairn(ctx, enemy, x, y);
+  } else if (enemy.type === "pyre") {
+    drawPyre(ctx, enemy, x, y, game.time);
+  } else if (enemy.type === "pillar") {
+    drawPillar(ctx, enemy, x, y);
   } else if (enemy.type === "monolith") {
     const g = ctx.createLinearGradient(x, y - 30, x, y + 24);
     g.addColorStop(0, "#f4e9ff");
@@ -560,7 +642,7 @@ function drawEnemy(ctx, game, enemy) {
     ctx.fill();
   }
 
-  if (enemy.type !== "monolith") {
+  if (enemy.type !== "monolith" && enemy.type !== "cairn" && enemy.type !== "pyre" && enemy.type !== "pillar") {
     ctx.fillStyle = coreColor(enemy);
     ctx.beginPath();
     ctx.arc(x, y, Math.max(3, enemy.radius * 0.42), 0, Math.PI * 2);
@@ -580,7 +662,7 @@ function drawEnemy(ctx, game, enemy) {
   drawSnare(ctx, enemy, x, y, game.time);
 
   if (enemy.hpMax > 1) {
-    const w = enemy.type === "monolith" || enemy.type === "bulwark" ? 36 : 20;
+    const w = enemy.radius >= 22 || enemy.type === "bulwark" ? 36 : 20;
     const ratio = Math.max(0, enemy.hp / enemy.hpMax);
     ctx.fillStyle = "rgba(0,0,0,0.45)";
     ctx.fillRect(x - w / 2, y - enemy.radius - 10, w, 4);
@@ -606,24 +688,27 @@ function drawShots(ctx, game) {
     const p = Math.min(1, (game.time - shot.born) / shot.dur);
     const x = shot.x + (shot.tx - shot.x) * p;
     const y = shot.y + (shot.ty - shot.y) * p - Math.sin(p * Math.PI) * shot.arc;
+    const splash = shot.splash || 70;
+    const body = 3.2 + splash / 42;
     ctx.fillStyle = "#ffe14a";
     ctx.beginPath();
-    ctx.arc(x, y, 5, 0, Math.PI * 2);
+    ctx.arc(x, y, body, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = "#ff9f1c";
     ctx.beginPath();
-    ctx.arc(x, y, 3, 0, Math.PI * 2);
+    ctx.arc(x, y, body * 0.62, 0, Math.PI * 2);
     ctx.fill();
   }
   for (const beam of game.beams) {
     const alpha = Math.max(0, beam.life / beam.max);
     if (beam.ring) {
+      const grown = beam.ring * (0.72 + 0.28 * (1 - alpha));
       ctx.strokeStyle = "rgba(255, 212, 90, " + alpha + ")";
-      ctx.lineWidth = 3;
+      ctx.lineWidth = Math.max(2, Math.min(5, beam.ring / 40));
       ctx.beginPath();
-      ctx.arc(beam.x1, beam.y1, beam.ring, 0, Math.PI * 2);
+      ctx.arc(beam.x1, beam.y1, grown, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.fillStyle = "rgba(255, 212, 90, " + alpha * 0.15 + ")";
+      ctx.fillStyle = "rgba(255, 140, 40, " + alpha * 0.18 + ")";
       ctx.fill();
       continue;
     }

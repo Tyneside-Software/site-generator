@@ -441,6 +441,22 @@ aside > * { flex-shrink: 0; }
 
 #overlay.picking { background: rgba(0, 0, 0, 0.35); }
 
+/* The shop sits above the overlay. Keep it off the road picker. */
+body:has(#overlay.picking:not([hidden])) aside {
+  display: none;
+}
+
+html[data-layout="dock"] #overlay.picking { right: 0; }
+
+#overlay.picking #card-list {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
 #overlay[hidden] { display: none; }
 
 .card {

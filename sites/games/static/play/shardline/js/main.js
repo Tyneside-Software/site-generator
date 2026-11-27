@@ -71,12 +71,14 @@ function fit() {
   document.documentElement.style.setProperty("--bar", bar + "px");
 
   // Shell inset 8px, gap 8px, canvas border 3px. Matched in css/game.css.
+  // The road picker hides the shop, so the map uses the whole window.
   const inset = 8;
   const gap = 8;
   const frame = 6;
-  const panel = Math.round(Math.min(340, Math.max(260, vp.w * 0.18)));
+  const picking = overlay.classList.contains("picking") && !overlay.hidden;
+  const panel = picking ? 0 : Math.round(Math.min(340, Math.max(260, vp.w * 0.18)));
   const dock = sizeToFit(
-    vp.w - panel - inset * 2 - gap - frame,
+    vp.w - panel - inset * 2 - (picking ? 0 : gap) - frame,
     vp.h - bar - inset * 2 - frame
   );
   const strip = Math.round(Math.min(360, Math.max(200, vp.h * 0.34)));
@@ -518,6 +520,7 @@ function showTitle() {
   chooseButton.hidden = true;
   watchButton.hidden = false;
   sync();
+  fit();
 }
 
 function renderRoads() {
@@ -618,6 +621,7 @@ function startGame(index) {
   chooseButton.hidden = true;
   if (autoplay) autoAt = performance.now() + 450;
   sync();
+  fit();
 }
 
 function replayWave() {
@@ -636,6 +640,7 @@ function replayWave() {
   chooseButton.hidden = true;
   if (autoplay) autoAt = performance.now() + 450;
   sync();
+  fit();
 }
 
 function onPointer(event) {
@@ -851,6 +856,7 @@ else if (preview === "auto") {
   }
 }
 
+fit();
 sync();
 draw(ctx, game, view);
 requestAnimationFrame(frame);

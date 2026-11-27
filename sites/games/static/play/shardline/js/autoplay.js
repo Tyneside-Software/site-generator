@@ -15,9 +15,10 @@ function stationFor(kind, index) {
     kiln: [0.34, 0.88, 0.62],
     prism: [0.28, 0.7],
     briar: [0.54, 0.8],
-    // Both hives sit on the far fold. An earlier lock escorts the shell
-    // through the middle and the later guns never see it.
-    hive: [0.86, 0.94],
+    // The keen drone meets the shell on the opening and follows it. The brood
+    // meets the next bodies on the return straight, still with half the road
+    // ahead. An exit seat would lock them where the chase is already over.
+    hive: [0.24, 0.42],
   };
   const list = table[kind] || [0.4];
   return list[Math.min(index, list.length - 1)];
@@ -350,17 +351,20 @@ function ensureSibling(game, allow) {
 }
 
 // One keener drone for the single shell, then a brood for several shells.
-// Both sit on the later road. The lesson buyer never reaches this.
+// Each is seated with a long road still ahead, so the lock is a chase and
+// not a shot at the gate. The lesson buyer never reaches this.
 function ensureHive(game, allow) {
   if (!allow.hive) return false;
   const hives = game.towers.filter((tower) => tower.kind === "hive");
   const unranked = (tower) => tower.rankA === 0 && tower.rankB === 0;
   if (hives.some(unranked)) return false;
   if (!hives.some((tower) => tower.rankB > 0)) {
-    return buyKind(game, "hive", 0.86, true) || buyKind(game, "hive", 0.9, true) || buyKind(game, "hive", 0.82, true);
+    const along = stationFor("hive", 0);
+    return buyKind(game, "hive", along, true) || buyKind(game, "hive", along - 0.06, true) || buyKind(game, "hive", along + 0.06, true);
   }
   if (!hives.some((tower) => tower.rankA > 0)) {
-    return buyKind(game, "hive", 0.94, true) || buyKind(game, "hive", 0.9, true) || buyKind(game, "hive", 0.84, true);
+    const along = stationFor("hive", 1);
+    return buyKind(game, "hive", along, true) || buyKind(game, "hive", along - 0.06, true) || buyKind(game, "hive", along + 0.06, true);
   }
   return false;
 }

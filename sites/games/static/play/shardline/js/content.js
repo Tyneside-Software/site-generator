@@ -96,6 +96,9 @@ const ENEMIES = {
   geode: { hp: 12, speed: 48, radius: 16, color: "#ff9f1c", children: ["plate", "plate"], immune: [], camo: false },
   spire: { hp: 48, speed: 40, radius: 18, color: "#d7c4ff", children: ["plate", "plate"], immune: [], camo: false },
   monolith: { hp: 162, speed: 34, radius: 26, color: "#b388ff", children: ["geode", "geode"], immune: [], camo: false },
+  cairn: { hp: 280, speed: 22, radius: 34, color: "#d08a45", children: ["spire"], immune: [], camo: false },
+  pyre: { hp: 96, speed: 46, radius: 24, color: "#ff5a1f", children: ["cinder", "cinder", "cinder", "cinder", "cinder", "cinder", "cinder", "cinder"], immune: [], camo: false },
+  pillar: { hp: 100, speed: 36, radius: 18, color: "#9ec4ff", children: ["plate", "plate"], immune: [], camo: false },
 };
 
 const TOWERS = {
@@ -136,7 +139,7 @@ const TOWERS = {
     hotkey: "2",
     cost: 260,
     role: "Blast a pack. Cracks Plate.",
-    blurb: "Cracks Plate. A hot, wide pot deletes a thick clump. A volley of small pots steps down a spaced file. A single thick body is still the quill's work. It cannot see a Glimmer.",
+    blurb: "Cracks Plate. A hot, wide pot deletes a thick clump. A volley lands on the foe and to either side of it. A single thick body is still the quill's work. It cannot see a Glimmer.",
     attack: "bomb",
     range: 124,
     cooldown: 1.05,
@@ -334,7 +337,11 @@ function latePay(n) {
   return 230;
 }
 
-function lateHint(kind) {
+function lateHint(kind, shape) {
+  if (shape === "pair") return "Two shells. The same guns chew both.";
+  if (shape === "trio") return "Three Pillars. Each sheds Plate.";
+  if (shape === "cairn") return "A slow Cairn. It sheds a Spire when it pops.";
+  if (shape === "pyre") return "A Pyre pops into a crowd of Cinders.";
   if (kind === "boss" || kind === "parade") return "A thicker shell. A hive follows it. A briar holds it for the quill.";
   if (kind === "glimmers") return "More Glimmers than one beam can chew. A Beacon lets the others see.";
   if (kind === "bulwark") return "Pierce will not crack a Bulwark. A hotter kiln will.";
@@ -345,10 +352,44 @@ function lateHint(kind) {
   return "";
 }
 
+// The practised guns cover a normal file and a normal shell. They do not cover
+// one Bulwark this thick: pierce and the drones will not lock it, and the hot
+// pot is too slow. The hard beam is ranked before this wave.
+function examWave(n) {
+  if (n === 78) {
+    return {
+      pay: latePay(n),
+      hint: "One thick Bulwark. Pierce will not touch it. The hard beam cracks it.",
+      groups: [{ type: "bulwark", count: 1, gap: 0.5, hp: 340 }],
+    };
+  }
+  return null;
+}
+
+// From wave 48 the big body changes shape, about every eight waves and never
+// more than ten apart. Same guns: nothing here is immune or hidden. A pair and
+// a trio are several shells. A Cairn is one slow chunk. A Pyre sheds a crowd.
+// Waves 40, 80, and 200 stay a single Monolith so the measured shells keep
+// their seat.
+const BIG_SHAPES = ["shell", "pair", "cairn", "pyre", "trio"];
+
+function shellGroups(n, scale, salt) {
+  const hp = snapThick(lateBossHp(n) * scale);
+  const shape = n < 48 || n === 200 ? "shell" : BIG_SHAPES[(Math.floor(n / 8) + (salt || 0)) % BIG_SHAPES.length];
+  if (shape === "pair") return { shape, groups: [{ type: "monolith", count: 2, gap: 1.6, hp: snapThick(hp * 0.55) }] };
+  if (shape === "trio") return { shape, groups: [{ type: "pillar", count: 3, gap: 1.1, hp: snapThick(hp * 0.34) }] };
+  if (shape === "cairn") return { shape, groups: [{ type: "cairn", count: 1, gap: 0.5, hp: hp }] };
+  if (shape === "pyre") return { shape, groups: [{ type: "pyre", count: 1, gap: 0.5, hp: hp }] };
+  return { shape: "shell", groups: [{ type: "monolith", count: 1, gap: 0.5, hp: hp }] };
+}
+
 function generatedWave(n) {
+  const exam = examWave(n);
+  if (exam) return exam;
   const step = n - 20;
   const kind = LATE_KINDS[(n - 21) % LATE_KINDS.length];
   const groups = [];
+  let shape = "";
   if (kind === "rush") {
     groups.push({ type: "cinder", count: lateCount(12, step, 0.38, 80), gap: lateGap(0.36 - step * 0.001, 0.16) });
     if (step > 24) groups.push({ type: "plate", count: lateCount(2, step, 0.04, 14), gap: 0.55 });
@@ -359,7 +400,9 @@ function generatedWave(n) {
     groups.push({ type: "glimmer", count: lateCount(8, step, 0.22, 48), gap: lateGap(0.36 - step * 0.0007, 0.18) });
     groups.push({ type: "cinder", count: lateCount(6, step, 0.1, 28), gap: 0.32 });
   } else if (kind === "boss") {
-    groups.push({ type: "monolith", count: 1, gap: 0.5, hp: lateBossHp(n) });
+    const shell = shellGroups(n, 1, 0);
+    shape = shell.shape;
+    for (let i = 0; i < shell.groups.length; i++) groups.push(shell.groups[i]);
     groups.push({ type: "plate", count: lateCount(2, step, 0.04, 10), gap: 0.7 });
     groups.push({ type: "spark", count: lateCount(6, step, 0.06, 20), gap: 0.28 });
   } else if (kind === "file") {
@@ -369,7 +412,11 @@ function generatedWave(n) {
     groups.push({ type: "plate", count: lateCount(4, step, 0.07, 18), gap: 0.46 });
     groups.push({ type: "glimmer", count: lateCount(6, step, 0.09, 28), gap: 0.34 });
     groups.push({ type: "cinder", count: lateCount(5, step, 0.08, 24), gap: 0.3 });
-    if (step >= 40) groups.push({ type: "monolith", count: 1, gap: 0.5, hp: snapThick(lateBossHp(n) * 0.62) });
+    if (step >= 40) {
+      const shell = shellGroups(n, 0.62, 1);
+      shape = shell.shape;
+      for (let i = 0; i < shell.groups.length; i++) groups.push(shell.groups[i]);
+    }
   } else if (kind === "bulwark") {
     groups.push({
       type: "bulwark",
@@ -379,12 +426,14 @@ function generatedWave(n) {
     });
     groups.push({ type: "cinder", count: lateCount(4, step, 0.06, 16), gap: 0.34 });
   } else {
-    groups.push({ type: "monolith", count: 1, gap: 0.5, hp: snapThick(lateBossHp(n) * 1.12) });
+    const shell = shellGroups(n, 1.12, 2);
+    shape = shell.shape;
+    for (let i = 0; i < shell.groups.length; i++) groups.push(shell.groups[i]);
     groups.push({ type: "bulwark", count: lateCount(2, step, 0.025, 6), gap: 0.6, hp: Math.round(lateBulwarkHp(n) * 0.85) });
     groups.push({ type: "glimmer", count: lateCount(6, step, 0.07, 22), gap: 0.36 });
     groups.push({ type: "cinder", count: lateCount(4, step, 0.05, 16), gap: 0.32 });
   }
-  return { pay: latePay(n), hint: lateHint(kind), groups: groups };
+  return { pay: latePay(n), hint: lateHint(kind, shape), groups: groups };
 }
 
 function waveDef(n) {
