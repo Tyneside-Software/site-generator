@@ -648,8 +648,20 @@ function climb(game, allow) {
   return false;
 }
 
+// The next rank on a path already open. It does not place a tower, start a
+// path, or send the wave. The kiln and prism purses stay put.
+function autoUpgrade(game) {
+  if (!buildingOpen(game)) return false;
+  for (const tower of game.towers) {
+    const path = tower.rankA > 0 ? "A" : tower.rankB > 0 ? "B" : "";
+    if (!path) continue;
+    if (climbPath(game, tower, path, maxRank)) return true;
+  }
+  return false;
+}
+
 // One quiet action: a placement or an upgrade, or else the wave is sent.
-// Returns true when gold was spent.
+// Returns true when gold was spent. This is the optimal road.
 function autoAct(game, allow) {
   if (!buildingOpen(game)) return false;
   const use = allow || { quill: true, kiln: true, prism: true, briar: true, hive: true, laser: true };
