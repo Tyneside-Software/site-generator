@@ -106,16 +106,20 @@ const ENEMIES = {
   crag: { hp: 240, speed: 16, radius: 40, color: "#8ea384", children: ["geode", "geode", "geode"], immune: [], camo: false, note: "Slow and wide. Three Geodes walk out." },
   coil: { hp: 108, speed: 56, radius: 22, color: "#ff6a3d", children: ["cinder", "cinder", "cinder", "cinder", "cinder", "cinder"], immune: [], camo: false, note: "Quick. Cinders walk out." },
   gyre: { hp: 320, speed: 22, radius: 40, color: "#3d5cff", children: ["coil", "coil", "coil"], immune: [], camo: false, note: "Slow and blue. Three Coils walk out, and those shed Cinders." },
+  maelstrom: { hp: 480, speed: 14, radius: 52, color: "#1c2f8a", children: ["gyre", "gyre", "gyre"], immune: [], camo: false, note: "Slow. Three Gyres walk out, and those shed Coils." },
   obelisk: { hp: 180, speed: 24, radius: 22, color: "#e4c56a", children: ["pillar", "pillar"], immune: [], camo: false, note: "Two Pillars walk out." },
   gloam: { hp: 140, speed: 24, radius: 26, color: "#7ee0d0", children: ["glimmer", "glimmer", "glimmer", "glimmer", "glimmer", "glimmer"], immune: [], camo: false, note: "The lantern can be seen. The Glimmers inside cannot, until something reveals them." },
   hearth: { hp: 200, speed: 18, radius: 36, color: "#a84832", children: ["spire", "spire", "spire"], immune: [], camo: false, note: "Slow. Three Spires walk out." },
   sliver: { hp: 72, speed: 64, radius: 14, color: "#d7fff6", children: ["spire"], immune: [], camo: false, note: "Fast. A Spire walks out when it pops." },
   coffer: { hp: 168, speed: 26, radius: 28, color: "#c4a15a", children: ["bulwark", "bulwark"], immune: [], camo: false, note: "The chest takes a quill. The Bulwarks it sheds do not." },
   barrow: { hp: 360, speed: 12, radius: 44, color: "#5c5478", children: ["monolith", "monolith", "monolith"], immune: [], camo: false, note: "Slow. Three Monoliths walk out. The drone stays for them." },
+  henge: { hp: 520, speed: 8, radius: 54, color: "#8a93a8", children: ["barrow", "barrow", "barrow"], immune: [], camo: false, note: "Slow. Three Barrows walk out, and those shed Monoliths." },
   brick: { hp: 24, speed: 28, radius: 20, color: "#9a4530", children: ["clinker", "clinker", "clinker"], immune: ["blast"], camo: false, note: "A big Clinker. A kiln still cannot melt it. A quill chips it." },
   clamp: { hp: 160, speed: 14, radius: 40, color: "#3f322c", children: ["brick", "brick", "brick"], immune: ["blast"], camo: false, note: "Slow. Three Bricks walk out. A kiln cannot melt any of that clay." },
+  keep: { hp: 280, speed: 9, radius: 48, color: "#241814", children: ["clamp", "clamp", "clamp"], immune: ["blast"], camo: false, note: "Slow. Three Clamps walk out. A kiln cannot melt any of that clay." },
   bonfire: { hp: 180, speed: 22, radius: 32, color: "#ff8a2a", children: ["cinder", "cinder", "cinder", "cinder", "cinder", "cinder", "cinder", "cinder", "cinder", "cinder", "cinder", "cinder"], immune: [], camo: false, note: "A rush of Cinders walks out. They are the fastest bodies on the road." },
   inferno: { hp: 320, speed: 16, radius: 42, color: "#ff2e1a", children: ["pyre", "pyre", "pyre"], immune: [], camo: false, note: "Slow. Three Pyres walk out, and those shed fast Cinders." },
+  caldera: { hp: 480, speed: 10, radius: 52, color: "#6b1c12", children: ["inferno", "inferno", "inferno"], immune: [], camo: false, note: "Slow. Three Infernos walk out, and those shed Pyres." },
 };
 
 const TOWERS = {
@@ -444,6 +448,10 @@ function lateHint(kind, shape) {
   if (shape === "clamp") return "A slow Clamp. It breaks into Bricks. A kiln cannot melt them. A quill can.";
   if (shape === "bonfire") return "A Bonfire. It sheds a rush of Cinders.";
   if (shape === "inferno") return "A slow Inferno. It breaks into three Pyres, and those shed fast Cinders.";
+  if (shape === "henge") return "A slow Henge. It breaks into three Barrows. The drones stay for them.";
+  if (shape === "maelstrom") return "A slow Maelstrom. It breaks into three Gyres. Each drone can lock one.";
+  if (shape === "caldera") return "A slow Caldera. It breaks into three Infernos, and those shed Pyres.";
+  if (shape === "keep") return "A slow Keep. It breaks into Clamps. A kiln cannot melt them. A quill can.";
   if (kind === "boss" || kind === "parade") return "A thicker shell. A hive follows it. A briar holds it for the quill.";
   if (kind === "glimmers") return "More Glimmers than one beam can chew. A Beacon lets the others see.";
   if (kind === "bulwark") return "Pierce will not crack a Bulwark. A laser holds one. A hotter kiln cracks a pack.";
@@ -514,6 +522,19 @@ function shellGroups(n, scale, salt) {
   }
   if ((salt || 0) === 2 && (n === 148 || n === 180)) {
     return { shape: "bonfire", groups: [{ type: "bonfire", count: 1, gap: 0.5, hp: snapThick(hp * 0.7) }] };
+  }
+  // One step above the apex lines. After the chart, so waves through 200 stay put.
+  if ((salt || 0) === 0 && n === 224) {
+    return { shape: "henge", groups: [{ type: "henge", count: 1, gap: 0.5, hp: hp }] };
+  }
+  if ((salt || 0) === 0 && n === 248) {
+    return { shape: "maelstrom", groups: [{ type: "maelstrom", count: 1, gap: 0.5, hp: hp }] };
+  }
+  if ((salt || 0) === 0 && n === 272) {
+    return { shape: "caldera", groups: [{ type: "caldera", count: 1, gap: 0.5, hp: hp }] };
+  }
+  if ((salt || 0) === 0 && n === 296) {
+    return { shape: "keep", groups: [{ type: "keep", count: 1, gap: 0.5, hp: snapThick(hp * 0.42) }] };
   }
   if (shape === "pair") return { shape, groups: [{ type: "monolith", count: 2, gap: 5, hp: snapThick(hp * 0.58) }] };
   if (shape === "trio") return { shape, groups: [{ type: "pillar", count: 3, gap: 4.2, hp: snapThick(hp * 0.32) }] };

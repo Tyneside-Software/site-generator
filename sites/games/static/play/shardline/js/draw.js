@@ -986,6 +986,101 @@ function drawBarrow(ctx, enemy, x, y) {
   ctx.stroke();
 }
 
+function drawHenge(ctx, enemy, x, y) {
+  const r = enemy.radius;
+  ctx.fillStyle = "#3a4150";
+  ctx.beginPath();
+  ctx.ellipse(x, y + r * 0.32, r, r * 0.42, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = enemy.color;
+  ctx.beginPath();
+  ctx.ellipse(x, y + r * 0.26, r * 0.86, r * 0.32, 0, 0, Math.PI * 2);
+  ctx.fill();
+  const stones = [-0.62, -0.36, -0.12, 0.12, 0.36, 0.58, 0];
+  for (let i = 0; i < stones.length; i++) {
+    const sx = x + r * stones[i];
+    const tall = i === 6 ? 0.95 : 0.42 + (i % 3) * 0.12;
+    const top = y - r * tall;
+    const w = r * (i === 6 ? 0.16 : 0.11);
+    ctx.fillStyle = i % 2 === 0 ? "#c5cedb" : enemy.color;
+    ctx.fillRect(sx - w / 2, top, w, y + r * 0.08 - top);
+  }
+  ctx.strokeStyle = "#1c2128";
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(x - r * 0.7, y + r * 0.38);
+  ctx.lineTo(x - r * 0.08, y + r * 0.18);
+  ctx.lineTo(x + r * 0.55, y + r * 0.4);
+  ctx.stroke();
+}
+
+function drawMaelstrom(ctx, enemy, x, y, now) {
+  const spin = (now || 0) * 1.1 + enemy.id;
+  const arms = [
+    { color: enemy.color, turn: 1, width: 6 },
+    { color: "#3d5cff", turn: -1.35, width: 4 },
+    { color: "#9eb6ff", turn: 1.7, width: 2.5 },
+  ];
+  ctx.lineCap = "round";
+  for (let arm = 0; arm < arms.length; arm++) {
+    const spec = arms[arm];
+    ctx.strokeStyle = spec.color;
+    ctx.lineWidth = spec.width;
+    ctx.beginPath();
+    for (let i = 0; i < 28; i++) {
+      const t = i / 27;
+      const a = spin * spec.turn + t * Math.PI * 3.6;
+      const rad = enemy.radius * (0.08 + t * 0.92);
+      const px = x + Math.cos(a) * rad;
+      const py = y + Math.sin(a) * rad * 0.72;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+  ctx.fillStyle = "#ff6a3d";
+  ctx.beginPath();
+  ctx.arc(x, y, enemy.radius * 0.12, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawCaldera(ctx, enemy, x, y, now) {
+  const r = enemy.radius;
+  const flicker = 2 + Math.sin((now || 0) * 6 + enemy.id) * 2;
+  ctx.fillStyle = "#2a0c08";
+  ctx.beginPath();
+  ctx.ellipse(x, y + r * 0.12, r, r * 0.72, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = enemy.color;
+  ctx.beginPath();
+  ctx.ellipse(x, y + r * 0.16, r * 0.78, r * 0.48, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ff2e1a";
+  ctx.beginPath();
+  ctx.ellipse(x, y + r * 0.18, r * 0.42, r * 0.22, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffe14a";
+  ctx.beginPath();
+  ctx.arc(x, y + r * 0.16 - flicker * 0.2, r * 0.1 + flicker * 0.15, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawKeep(ctx, enemy, x, y) {
+  const r = enemy.radius;
+  ctx.fillStyle = enemy.color;
+  ctx.fillRect(x - r * 0.72, y - r * 0.15, r * 1.44, r * 0.95);
+  ctx.fillStyle = "#3f322c";
+  ctx.fillRect(x - r * 0.16, y + r * 0.22, r * 0.32, r * 0.58);
+  ctx.fillStyle = "#6a5344";
+  for (let i = 0; i < 5; i++) {
+    const w = r * 0.2;
+    ctx.fillRect(x - r * 0.78 + i * r * 0.32, y - r * 0.48, w, r * 0.36);
+  }
+  ctx.strokeStyle = "#6a5344";
+  ctx.lineWidth = 1.4;
+  ctx.strokeRect(x - r * 0.72, y - r * 0.15, r * 1.44, r * 0.95);
+}
+
 function drawVeil(ctx, enemy, x, y, now) {
   const r = enemy.radius;
   ctx.save();
@@ -1018,7 +1113,7 @@ function drawVeil(ctx, enemy, x, y, now) {
 }
 
 function drawEnemy(ctx, game, enemy) {
-  const heavy = enemy.type === "monolith" || enemy.type === "crag" || enemy.type === "obelisk" || enemy.type === "hearth" || enemy.type === "coffer" || enemy.type === "barrow" || enemy.type === "clamp" || enemy.type === "inferno" || enemy.type === "gyre";
+  const heavy = enemy.type === "monolith" || enemy.type === "crag" || enemy.type === "obelisk" || enemy.type === "hearth" || enemy.type === "coffer" || enemy.type === "barrow" || enemy.type === "henge" || enemy.type === "clamp" || enemy.type === "keep" || enemy.type === "inferno" || enemy.type === "caldera" || enemy.type === "gyre" || enemy.type === "maelstrom";
   const bob = heavy ? 0 : Math.sin(game.time * 5 + enemy.id) * 1.2;
   const x = enemy.x;
   const y = enemy.y + bob;
@@ -1120,6 +1215,8 @@ function drawEnemy(ctx, game, enemy) {
     drawCoil(ctx, enemy, x, y, game.time);
   } else if (enemy.type === "gyre") {
     drawGyre(ctx, enemy, x, y, game.time);
+  } else if (enemy.type === "maelstrom") {
+    drawMaelstrom(ctx, enemy, x, y, game.time);
   } else if (enemy.type === "obelisk") {
     drawObelisk(ctx, enemy, x, y);
   } else if (enemy.type === "gloam") {
@@ -1132,14 +1229,20 @@ function drawEnemy(ctx, game, enemy) {
     drawCoffer(ctx, enemy, x, y);
   } else if (enemy.type === "barrow") {
     drawBarrow(ctx, enemy, x, y);
+  } else if (enemy.type === "henge") {
+    drawHenge(ctx, enemy, x, y);
   } else if (enemy.type === "brick") {
     drawBrick(ctx, enemy, x, y);
   } else if (enemy.type === "clamp") {
     drawClamp(ctx, enemy, x, y);
+  } else if (enemy.type === "keep") {
+    drawKeep(ctx, enemy, x, y);
   } else if (enemy.type === "bonfire") {
     drawBonfire(ctx, enemy, x, y, game.time);
   } else if (enemy.type === "inferno") {
     drawInferno(ctx, enemy, x, y, game.time);
+  } else if (enemy.type === "caldera") {
+    drawCaldera(ctx, enemy, x, y, game.time);
   } else if (enemy.type === "veil") {
     drawVeil(ctx, enemy, x, y, game.time);
   } else if (enemy.type === "monolith") {
@@ -1163,7 +1266,7 @@ function drawEnemy(ctx, game, enemy) {
     ctx.fill();
   }
 
-  if (enemy.type !== "monolith" && enemy.type !== "cairn" && enemy.type !== "pyre" && enemy.type !== "pillar" && enemy.type !== "crag" && enemy.type !== "coil" && enemy.type !== "gyre" && enemy.type !== "obelisk" && enemy.type !== "gloam" && enemy.type !== "hearth" && enemy.type !== "sliver" && enemy.type !== "coffer" && enemy.type !== "clinker" && enemy.type !== "barrow" && enemy.type !== "brick" && enemy.type !== "clamp" && enemy.type !== "bonfire" && enemy.type !== "inferno" && enemy.type !== "veil") {
+  if (enemy.type !== "monolith" && enemy.type !== "cairn" && enemy.type !== "pyre" && enemy.type !== "pillar" && enemy.type !== "crag" && enemy.type !== "coil" && enemy.type !== "gyre" && enemy.type !== "maelstrom" && enemy.type !== "obelisk" && enemy.type !== "gloam" && enemy.type !== "hearth" && enemy.type !== "sliver" && enemy.type !== "coffer" && enemy.type !== "clinker" && enemy.type !== "barrow" && enemy.type !== "henge" && enemy.type !== "brick" && enemy.type !== "clamp" && enemy.type !== "keep" && enemy.type !== "bonfire" && enemy.type !== "inferno" && enemy.type !== "caldera" && enemy.type !== "veil") {
     ctx.fillStyle = coreColor(enemy);
     ctx.beginPath();
     ctx.arc(x, y, Math.max(3, enemy.radius * 0.42), 0, Math.PI * 2);
