@@ -128,8 +128,11 @@ function buyKind(game, kind, alongOverride, strict) {
     }
     tower.invested += surcharge;
     // The shed kiln faces the gate. Strong would chew the shell and let the
-    // last children walk the exit.
-    tower.targeting = game.road === 0 && kind === "kiln" && along >= 0.8 ? "first" : "strong";
+    // last children walk the exit. Cinder Bend's gate is inside the field, so
+    // a kiln that actually sits on that last stretch does the same job.
+    const seat = kind === "kiln" ? towerAlong(game, tower) : 0;
+    const shed = kind === "kiln" && (game.road === 0 ? along >= 0.8 : game.road === 2 && seat >= 0.8);
+    tower.targeting = shed ? "first" : "strong";
     return true;
   }
   return false;

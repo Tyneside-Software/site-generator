@@ -242,7 +242,7 @@ const TOWERS = {
     hotkey: "5",
     cost: 420,
     role: "One drone per fat shell.",
-    blurb: "Locks a foe inside the ring. The drone follows that foe until it pops, stays with everything that body sheds, and flies home once those descendants are gone. It will not lock a Plate or a Bulwark on its own. Up to three drones, one foe each. The finished brood bites harder. A keener drone is for one fat shell: two drones will not share it, and a body of 1200 or more takes 2 from each bolt. A poor buy against a file. It cannot see a Glimmer.",
+    blurb: "Locks a foe inside the ring. The drone follows that foe until it pops, stays with everything that body sheds, and flies home once those descendants are gone. It will not lock a Plate or a Bulwark on its own. Up to three drones, one foe each. The finished brood bites harder. A keener drone is for one fat shell: two drones will not share it, and a body of 1200 or more takes 6 from each bolt. That outbites a heavy quill on that one body. A poor buy against a file. It cannot see a Glimmer.",
     attack: "drone",
     range: 116,
     cooldown: 0.2,
@@ -267,10 +267,14 @@ const TOWERS = {
         { name: "Barbed Sting", cost: 290, text: "A faster bite on that one body.", fx: { cooldown: 0.13 } },
         { name: "Twin Sting", cost: 560, text: "Two bolts into the body it is following.", fx: { bolts: 2, cooldown: 0.15 } },
         { name: "Deep Sting", cost: 860, text: "The two bolts come faster.", fx: { cooldown: 0.12 } },
-        // 1200 sits under the wave-72 shell and the wave-76 exam, and above the
-        // 720 shell. The finished keen drone shows the heavy bite on a fat
-        // shell. A thinner body still takes 1.
-        { name: "Shellsting", cost: 1240, text: "Each bolt does 2 to a body of 1200 or more, fired a little faster. Anything thinner takes 1.", fx: { bolts: 2, cooldown: 0.11, thick: 2, thickAt: 1200 } },
+        // Two bolts of 6 every 0.11s is about 109 a second. A Heartspike is 18
+        // every 0.36s, about 50 a second, and only while the shell sits in its
+        // short reach. The keen drone stays on the shell. 1200 is under the
+        // wave-72 shell and above the 720 shell, so a thinner body still takes 1.
+        // Wave 77 is 3000 so this one drone still cannot finish both. At the
+        // old 2700, thick 6 already could. Do not raise the bite without
+        // rechecking that pair.
+        { name: "Shellsting", cost: 1240, text: "Each bolt does 6 to a body of 1200 or more, fired a little faster. Anything thinner takes 1.", fx: { bolts: 2, cooldown: 0.11, thick: 6, thickAt: 1200 } },
       ],
     },
   },
@@ -388,7 +392,8 @@ function examWave(n) {
     return {
       pay: latePay(n),
       hint: "Two shells, far apart. A brood locks each one. The hard beam can finish only one.",
-      groups: [{ type: "monolith", count: 2, gap: 5.2, hp: 2700 }],
+      // 3000 keeps one Shellsting from finishing both. Both hives together leak nothing.
+      groups: [{ type: "monolith", count: 2, gap: 5.2, hp: 3000 }],
     };
   }
   if (n === 78) {
