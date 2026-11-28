@@ -94,6 +94,8 @@ const ENEMIES = {
   cinder: { hp: 1, speed: 172, radius: 11, color: "#ff4d9a", children: ["flare"], immune: [], camo: false },
   plate: { hp: 1, speed: 70, radius: 13, color: "#d5dee6", children: ["flare", "flare"], immune: ["pierce"], camo: false },
   bulwark: { hp: 12, speed: 58, radius: 15, color: "#7f8c99", children: ["plate"], immune: ["pierce"], camo: false },
+  // Fired clay. A kiln cannot melt it again. A quill chips it. The sparks inside still burn.
+  clinker: { hp: 1, speed: 46, radius: 14, color: "#6a5344", children: ["spark", "spark"], immune: ["blast"], camo: false },
   glimmer: { hp: 1, speed: 132, radius: 10, color: "#c084fc", children: ["ember"], immune: [], camo: true },
   geode: { hp: 12, speed: 48, radius: 16, color: "#ff9f1c", children: ["plate", "plate"], immune: [], camo: false },
   spire: { hp: 48, speed: 40, radius: 18, color: "#d7c4ff", children: ["plate", "plate"], immune: [], camo: false },
@@ -112,6 +114,16 @@ const ENEMIES = {
   sliver: { hp: 72, speed: 64, radius: 14, color: "#d7fff6", children: ["spire"], immune: [], camo: false },
   // A brass chest. The chest itself takes a bolt. The Bulwarks it sheds do not.
   coffer: { hp: 168, speed: 26, radius: 28, color: "#c4a15a", children: ["bulwark", "bulwark"], immune: [], camo: false },
+  // The step above a Monolith. Slow. Three Monoliths walk out when it pops.
+  barrow: { hp: 360, speed: 12, radius: 44, color: "#5c5478", children: ["monolith", "monolith", "monolith"], immune: [], camo: false },
+  // A big Clinker. Still shrugs off a kiln. A quill chips it, and three Clinkers walk out.
+  brick: { hp: 24, speed: 28, radius: 20, color: "#9a4530", children: ["clinker", "clinker", "clinker"], immune: ["blast"], camo: false },
+  // The barrow of the clay. Slow. Three Bricks, then Clinkers, then Sparks. A kiln melts none of them.
+  clamp: { hp: 160, speed: 14, radius: 40, color: "#3f322c", children: ["brick", "brick", "brick"], immune: ["blast"], camo: false },
+  // A big Pyre. It sheds a rush of Cinders, and those are the fastest bodies on the road.
+  bonfire: { hp: 180, speed: 22, radius: 32, color: "#ff8a2a", children: ["cinder", "cinder", "cinder", "cinder", "cinder", "cinder", "cinder", "cinder", "cinder", "cinder", "cinder", "cinder"], immune: [], camo: false },
+  // The barrow of the fire. Slow. Three Pyres walk out, and each sheds fast Cinders.
+  inferno: { hp: 320, speed: 16, radius: 42, color: "#ff2e1a", children: ["pyre", "pyre", "pyre"], immune: [], camo: false },
 };
 
 const TOWERS = {
@@ -120,7 +132,7 @@ const TOWERS = {
     hotkey: "1",
     cost: 150,
     role: "Fast bolts. Short reach.",
-    blurb: "The fast gun, with a short reach. The swift path shreds a file while the foe stays in front of it. The heavy path bites a thick body, and still does 1 to anything thin. It shatters on Plate and cannot see a Glimmer.",
+    blurb: "The fast gun, with a short reach. The swift path shreds a file while the foe stays in front of it. The heavy path bites a thick body, and still does 1 to anything thin. It shatters on Plate, chips Clinker and Brick, and cannot see a Glimmer.",
     attack: "bolt",
     range: 76,
     cooldown: 0.2,
@@ -152,7 +164,7 @@ const TOWERS = {
     hotkey: "2",
     cost: 260,
     role: "Blast a pack. Cracks Plate.",
-    blurb: "Cracks Plate. A hot, wide pot deletes a thick clump. A volley lands on the foe and to either side of it. A single thick body is still the quill's work. It cannot see a Glimmer.",
+    blurb: "Cracks Plate, and shatters on Clinker, Brick, and Clamp. A hot, wide pot deletes a thick clump. A volley lands on the foe and to either side of it. A single thick body is still the quill's work. It cannot see a Glimmer.",
     attack: "bomb",
     range: 124,
     cooldown: 1.05,
@@ -185,7 +197,7 @@ const TOWERS = {
     hotkey: "3",
     cost: 260,
     role: "Long beam. Sees Glimmer.",
-    blurb: "The only tower that sees a Glimmer. One path is the hard beam: one foe at a time, and the shot that cracks a single Bulwark. The other reaches further, and from Beacon on it shows Glimmers to every tower. Magic cracks Plate.",
+    blurb: "The only tower that sees a Glimmer. One path is the hard beam: one foe at a time, and the shot that cracks a single Bulwark. The other reaches further, and from Beacon on it shows Glimmers to every tower. Magic cracks Plate, Clinker, and Brick.",
     attack: "beam",
     range: 150,
     cooldown: 0.78,
@@ -304,7 +316,7 @@ const WAVES = [
   { pay: 60, groups: [{ type: "flare", count: 10, gap: 0.32 }, { type: "spark", count: 10, gap: 0.28 }] },
   { pay: 210, hint: "This file pays for a prism. Glimmers follow it.", groups: [{ type: "ember", count: 10, gap: 0.34 }, { type: "flare", count: 8, gap: 0.4 }] },
   { pay: 50, hint: "Glimmers hide from quills and kilns. A prism can see them.", groups: [{ type: "glimmer", count: 4, gap: 1.4 }, { type: "ember", count: 4, gap: 0.5 }] },
-  { pay: 50, groups: [{ type: "flare", count: 8, gap: 0.32 }, { type: "plate", count: 5, gap: 0.75 }] },
+  { pay: 50, hint: "Clinker shrugs off a kiln. Chip it with a quill.", groups: [{ type: "clinker", count: 6, gap: 0.9 }, { type: "plate", count: 5, gap: 0.75, hold: 1.4 }] },
   { pay: 40, hint: "Cinders are fast. A wider blast, or a second pot, catches the rush.", groups: [{ type: "cinder", count: 12, gap: 0.28 }] },
   { pay: 40, groups: [{ type: "cinder", count: 10, gap: 0.5 }] },
   { pay: 40, hint: "A tight pack of Plate. Faster pots crack more of them.", groups: [{ type: "plate", count: 8, gap: 0.3 }] },
@@ -376,6 +388,10 @@ function lateHint(kind, shape) {
   if (shape === "hearth") return "A Hearth. It sheds three Spires. A brood can lock each one.";
   if (shape === "sliver") return "A Sliver. It runs, then sheds a Spire. The drone can stay for that.";
   if (shape === "coffer") return "A Coffer. It sheds two Bulwarks. Pierce will not crack those.";
+  if (shape === "barrow") return "A slow Barrow. It breaks into three Monoliths. The drone stays for them.";
+  if (shape === "clamp") return "A slow Clamp. It breaks into Bricks. A kiln cannot melt them. A quill can.";
+  if (shape === "bonfire") return "A Bonfire. It sheds a rush of Cinders.";
+  if (shape === "inferno") return "A slow Inferno. It breaks into three Pyres, and those shed fast Cinders.";
   if (kind === "boss" || kind === "parade") return "A thicker shell. A hive follows it. A briar holds it for the quill.";
   if (kind === "glimmers") return "More Glimmers than one beam can chew. A Beacon lets the others see.";
   if (kind === "bulwark") return "Pierce will not crack a Bulwark. A hotter kiln will.";
@@ -427,6 +443,21 @@ const BIG_SHAPES = ["shell", "pair", "cairn", "pyre", "trio", "crag", "brace", "
 function shellGroups(n, scale, salt) {
   const hp = snapThick(lateBossHp(n) * scale);
   const shape = n < 48 || n === 80 || n === 200 ? "shell" : BIG_SHAPES[(Math.floor(n / 8) + (salt || 0)) % BIG_SHAPES.length];
+  // One boss in three, from wave 120. The 13-shape cycle stays, so earlier
+  // shells do not move. Waves 40, 80, and 200 stay a single Monolith.
+  if ((salt || 0) === 0 && n >= 120 && n < 200 && Math.floor(n / 8) % 3 === 0) {
+    return { shape: "barrow", groups: [{ type: "barrow", count: 1, gap: 0.5, hp: hp }] };
+  }
+  // Named waves only, all after 100, so the beamless run and the 13-shape cycle stay put.
+  if ((salt || 0) === 0 && (n === 160 || n === 184)) {
+    return { shape: "clamp", groups: [{ type: "clamp", count: 1, gap: 0.5, hp: snapThick(hp * 0.42) }] };
+  }
+  if ((salt || 0) === 0 && (n === 136 || n === 176)) {
+    return { shape: "inferno", groups: [{ type: "inferno", count: 1, gap: 0.5, hp: hp }] };
+  }
+  if ((salt || 0) === 2 && (n === 148 || n === 180)) {
+    return { shape: "bonfire", groups: [{ type: "bonfire", count: 1, gap: 0.5, hp: snapThick(hp * 0.7) }] };
+  }
   if (shape === "pair") return { shape, groups: [{ type: "monolith", count: 2, gap: 5, hp: snapThick(hp * 0.58) }] };
   if (shape === "trio") return { shape, groups: [{ type: "pillar", count: 3, gap: 4.2, hp: snapThick(hp * 0.32) }] };
   if (shape === "cairn") return { shape, groups: [{ type: "cairn", count: 1, gap: 0.5, hp: hp }] };
@@ -493,6 +524,10 @@ function generatedWave(n) {
     if (step > 24) pushStream(groups, "plate", count(2, 0.04, 14), 0.7, hold);
   } else if (kind === "plates") {
     pushStream(groups, "plate", count(8, 0.16, 40), lateGap(0.55 - step * 0.0004, 0.4), 0);
+    // After the early chart. Sooner, the extra purse buys a briar rank the road is not ready for.
+    if (step >= 10) pushStream(groups, "clinker", count(4, 0.05, 14), 0.55, hold);
+    // After wave 100. A brick purse in the opening buys a rank the road is not ready for.
+    if (n >= 126) pushStream(groups, "brick", count(2, 0.01, 4), 0.7, hold);
     pushStream(groups, "flare", count(6, 0.08, 24), 0.48, hold);
   } else if (kind === "glimmers") {
     pushStream(groups, "glimmer", count(8, 0.22, 48), lateGap(0.5 - step * 0.0004, 0.36), 0);
@@ -541,6 +576,8 @@ function generatedWave(n) {
     pushStream(groups, "glimmer", count(6, 0.07, 22), 0.5, hold);
   }
   let hint = lateHint(kind, shape);
+  if (kind === "plates" && step >= 10) hint = "Plates and Clinker. A kiln cracks the plates. A quill chips the Clinker.";
+  if (kind === "plates" && n >= 126) hint = "Plates, Clinker, and Brick. A kiln cracks the plates. A quill chips the clay.";
   if (n === 200) hint = "The last charted shell. Beyond this, here be dragons.";
   if (n > 200) hint = "Here be dragons.";
   return { pay: latePay(n), hint: hint, groups: groups };

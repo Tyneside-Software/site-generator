@@ -12,10 +12,10 @@ Then open `http://localhost:8765`.
 
 ## How to play
 
-You have 50 lives and 650 gold. Enemies walk the road. Anything that leaves the gate costs lives equal to the layers still inside it. Popping a layer pays 1 gold, and a wave you survive also pays a round purse, so most quiets have something to buy. The file before the first Plate pays for a kiln. The file before the first Glimmer pays for a prism. Four roads share the waves. The first twenty are a lesson. After that the files keep coming, and they keep getting harder. Later shells are not all Monoliths. A Gloam sheds Glimmers, a Hearth sheds three Spires, a Sliver runs and leaves a Spire, and a Coffer sheds two Bulwarks. Pick one road on the opening screen. Each road starts at 50 lives and 650 gold. The run ends when the gate breaks.
+You have 50 lives and 650 gold. Enemies walk the road. Anything that leaves the gate costs lives equal to the layers still inside it. Popping a layer pays 1 gold, and a wave you survive also pays a round purse, so most quiets have something to buy. The file before the first Plate pays for a kiln. The file before the first Glimmer pays for a prism. Four roads share the waves. The first twenty are a lesson. After that the files keep coming, and they keep getting harder. Later shells are not all Monoliths. A Gloam sheds Glimmers, a Hearth sheds three Spires, a Sliver runs and leaves a Spire, and a Coffer sheds two Bulwarks. A Barrow is slow, and it breaks into three Monoliths. Clinker shrugs off a kiln. A quill chips it. A Brick is a big Clinker. A slow Clamp breaks into Bricks. A Bonfire sheds Cinders. A slow Inferno breaks into three Pyres, and those shed fast Cinders. Pick one road on the opening screen. Each road starts at 50 lives and 650 gold. The run ends when the gate breaks.
 
-- **Quill** — the fast gun, and a short reach. The swift path shreds a file. The heavy path bites a thick body and still does 1 to anything thin. It shatters on Plate and cannot see Glimmer.
-- **Kiln** — cracks Plate. A hot pot deletes a thick clump. A volley of small pots steps along a spaced file. It cannot see Glimmer.
+- **Quill** — the fast gun, and a short reach. The swift path shreds a file. The heavy path bites a thick body and still does 1 to anything thin. It shatters on Plate, chips Clinker and Brick, and cannot see Glimmer.
+- **Kiln** — cracks Plate and shatters on Clinker, Brick, and Clamp. A hot pot deletes a thick clump. A volley of small pots steps along a spaced file. It cannot see Glimmer.
 - **Prism** — the only tower that sees Glimmer. One path is the hard beam: one foe at a time, and the shot that cracks a single Bulwark. The other reaches further, and Beacon shows Glimmer to every other tower. Magic cracks Plate.
 - **Briar** — the partner for a short quill. A root holds one thick body still. A clinging slow keeps a whole file walking slowly. The prick is light and will not crack Plate.
 - **Hive** — one drone per fat shell. The ring only locks. The drone follows that foe until it pops, stays with everything that body sheds, and flies home once those descendants are gone. It will not lock a Plate or a Bulwark on its own. Up to three drones, one foe each, and the finished brood bites harder. A keener drone is for one fat shell: two drones will not share it, and a body of 1200 or more takes 6 from each bolt, more than a heavy quill manages on that one body. A poor buy against a file. It cannot see Glimmer.
@@ -36,6 +36,7 @@ Shardline takes the Bloons TD 6 skeleton:
 - an enemy is a stack of layers, and extra damage skips into the layers inside
 - pierce, blast, and magic are different answers
 - Plate ignores pierce, the way lead ignores sharp shots
+- Clinker ignores blast, the way fired clay ignores the kiln. Brick and Clamp do the same
 - Glimmer is invisible unless a tower can see it or something reveals it
 - each tower commits to an upgrade path
 - First, Last, Strong, and Close are real targeting choices

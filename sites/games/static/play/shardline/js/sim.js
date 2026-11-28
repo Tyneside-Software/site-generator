@@ -339,8 +339,11 @@ function targetKey(tower, enemy) {
 }
 
 function pickTarget(game, tower, stats) {
+  const gate = tower.targeting === "first" || tower.targeting === "last";
   let best = null;
   let bestKey = 0;
+  let worth = null;
+  let worthKey = 0;
   for (const enemy of game.enemies) {
     if (!enemy.alive || !onField(enemy)) continue;
     if (!visible(game, enemy, stats.sees)) continue;
@@ -350,8 +353,18 @@ function pickTarget(game, tower, stats) {
       best = enemy;
       bestKey = key;
     }
+    // First and last still catch a mote at the gate. Strong and close leave
+    // Plate alone unless a real foe is there: Clinker, or anything as heavy
+    // as a Cinder. A spark is not that foe. If every foe shrugs the shot off,
+    // the tower still fires, so the shatter shows.
+    if (immuneTo(enemy, stats.damageType)) continue;
+    if (!gate && enemyRbe(enemy) < 5) continue;
+    if (!worth || key > worthKey) {
+      worth = enemy;
+      worthKey = key;
+    }
   }
-  return best;
+  return worth || best;
 }
 
 function aimAt(game, tower, enemy, shotSpeed, origin) {
@@ -459,6 +472,10 @@ function explode(game, shot) {
     if (!enemy.alive) continue;
     if (!visible(game, enemy, shot.sees)) continue;
     if (Math.hypot(enemy.x - shot.tx, enemy.y - shot.ty) > shot.splash + enemy.radius) continue;
+    if (immuneTo(enemy, shot.damageType)) {
+      burst(game, enemy.x, enemy.y, "#e4c4a8", 5);
+      continue;
+    }
     const lived = enemy.hp;
     hitEnemy(game, enemy, shot.damage, shot.damageType);
     if (shot.burn && enemy.alive) {

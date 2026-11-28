@@ -456,8 +456,8 @@ function towerFacts(spec) {
   if (spec.sees) bits.push("sees Glimmer");
   else bits.push("blind to Glimmer");
   if (spec.attack === "drone") bits.push("will not lock Plate");
-  else if (spec.damageType === "pierce") bits.push("shatters on Plate");
-  else if (spec.damageType === "blast") bits.push("cracks Plate");
+  else if (spec.damageType === "pierce") bits.push("shatters on Plate, chips Clinker and Brick");
+  else if (spec.damageType === "blast") bits.push("cracks Plate, shatters on Clinker, Brick, and Clamp");
   return bits.join(" · ");
 }
 
@@ -900,11 +900,11 @@ function stageBattle() {
   }
   const kiln = game.towers.find((t) => t.kind === "kiln");
   if (kiln) upgradeTower(game, kiln.id, "A");
-  const parade = ["mote", "spark", "ember", "flare", "cinder", "plate", "bulwark", "glimmer", "geode", "spire", "pillar", "monolith", "cairn", "pyre", "crag", "coil", "obelisk", "gloam", "hearth", "sliver", "coffer"];
+  const parade = ["mote", "spark", "ember", "flare", "cinder", "plate", "clinker", "brick", "clamp", "bulwark", "glimmer", "geode", "spire", "pillar", "monolith", "barrow", "cairn", "pyre", "bonfire", "inferno", "crag", "coil", "obelisk", "gloam", "hearth", "sliver", "coffer"];
   parade.forEach((type, i) => spawnEnemy(game, type, 40 + i * 130));
   game.phase = "combat";
   game.wave = 10;
-  game.hint = "Plate shrugs off quills. A prism can see Glimmer.";
+  game.hint = "Plate shrugs off quills. Clinker and Brick shrug off a kiln. A prism can see Glimmer.";
   game.paused = true;
   const prism = game.towers.find((t) => t.kind === "prism");
   game.selected = prism ? prism.id : game.towers[0].id;
