@@ -172,11 +172,11 @@ function nextCount(game, type) {
 }
 
 function nextNeedsKiln(game) {
-  return nextCount(game, "plate") + nextCount(game, "bulwark") + nextCount(game, "cinder") + nextCount(game, "geode") + nextCount(game, "spire") + nextCount(game, "monolith") + nextCount(game, "cairn") + nextCount(game, "pyre") + nextCount(game, "pillar") + nextCount(game, "crag") + nextCount(game, "coil") + nextCount(game, "obelisk") + nextCount(game, "gloam") + nextCount(game, "hearth") + nextCount(game, "sliver") + nextCount(game, "coffer") + nextCount(game, "barrow") + nextCount(game, "bonfire") + nextCount(game, "inferno") > 0;
+  return nextCount(game, "plate") + nextCount(game, "bulwark") + nextCount(game, "cinder") + nextCount(game, "geode") + nextCount(game, "spire") + nextCount(game, "monolith") + nextCount(game, "cairn") + nextCount(game, "pyre") + nextCount(game, "pillar") + nextCount(game, "crag") + nextCount(game, "coil") + nextCount(game, "gyre") + nextCount(game, "obelisk") + nextCount(game, "gloam") + nextCount(game, "hearth") + nextCount(game, "sliver") + nextCount(game, "coffer") + nextCount(game, "barrow") + nextCount(game, "bonfire") + nextCount(game, "inferno") > 0;
 }
 
 function nextThick(game) {
-  return nextCount(game, "geode") + nextCount(game, "spire") + nextCount(game, "monolith") + nextCount(game, "cairn") + nextCount(game, "pyre") + nextCount(game, "pillar") + nextCount(game, "crag") + nextCount(game, "coil") + nextCount(game, "obelisk") + nextCount(game, "gloam") + nextCount(game, "hearth") + nextCount(game, "sliver") + nextCount(game, "coffer") + nextCount(game, "barrow") + nextCount(game, "brick") + nextCount(game, "clamp") + nextCount(game, "bonfire") + nextCount(game, "inferno") > 0;
+  return nextCount(game, "geode") + nextCount(game, "spire") + nextCount(game, "monolith") + nextCount(game, "cairn") + nextCount(game, "pyre") + nextCount(game, "pillar") + nextCount(game, "crag") + nextCount(game, "coil") + nextCount(game, "gyre") + nextCount(game, "obelisk") + nextCount(game, "gloam") + nextCount(game, "hearth") + nextCount(game, "sliver") + nextCount(game, "coffer") + nextCount(game, "barrow") + nextCount(game, "brick") + nextCount(game, "clamp") + nextCount(game, "bonfire") + nextCount(game, "inferno") > 0;
 }
 
 function raiseKilns(game) {

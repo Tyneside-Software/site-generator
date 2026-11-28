@@ -644,6 +644,41 @@ function drawCrag(ctx, enemy, x, y) {
   ctx.stroke();
 }
 
+function drawGyre(ctx, enemy, x, y, now) {
+  const spin = now * 1.5 + enemy.id;
+  ctx.lineCap = "round";
+  ctx.strokeStyle = enemy.color;
+  ctx.lineWidth = 5.5;
+  ctx.beginPath();
+  for (let i = 0; i < 32; i++) {
+    const t = i / 31;
+    const a = spin + t * Math.PI * 4.4;
+    const rad = enemy.radius * (0.16 + t * 0.98);
+    const px = x + Math.cos(a) * rad;
+    const py = y + Math.sin(a) * rad * 0.7;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = "#ff6a3d";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (let i = 0; i < 16; i++) {
+    const t = i / 15;
+    const a = -spin * 1.4 + t * Math.PI * 2.8;
+    const rad = enemy.radius * (0.12 + t * 0.42);
+    const px = x + Math.cos(a) * rad;
+    const py = y + Math.sin(a) * rad * 0.7;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  ctx.fillStyle = "#c9d4ff";
+  ctx.beginPath();
+  ctx.arc(x, y, enemy.radius * 0.16, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 function drawCoil(ctx, enemy, x, y, now) {
   ctx.strokeStyle = enemy.color;
   ctx.lineWidth = 3.5;
@@ -983,7 +1018,7 @@ function drawVeil(ctx, enemy, x, y, now) {
 }
 
 function drawEnemy(ctx, game, enemy) {
-  const heavy = enemy.type === "monolith" || enemy.type === "crag" || enemy.type === "obelisk" || enemy.type === "hearth" || enemy.type === "coffer" || enemy.type === "barrow" || enemy.type === "clamp" || enemy.type === "inferno";
+  const heavy = enemy.type === "monolith" || enemy.type === "crag" || enemy.type === "obelisk" || enemy.type === "hearth" || enemy.type === "coffer" || enemy.type === "barrow" || enemy.type === "clamp" || enemy.type === "inferno" || enemy.type === "gyre";
   const bob = heavy ? 0 : Math.sin(game.time * 5 + enemy.id) * 1.2;
   const x = enemy.x;
   const y = enemy.y + bob;
@@ -1083,6 +1118,8 @@ function drawEnemy(ctx, game, enemy) {
     drawCrag(ctx, enemy, x, y);
   } else if (enemy.type === "coil") {
     drawCoil(ctx, enemy, x, y, game.time);
+  } else if (enemy.type === "gyre") {
+    drawGyre(ctx, enemy, x, y, game.time);
   } else if (enemy.type === "obelisk") {
     drawObelisk(ctx, enemy, x, y);
   } else if (enemy.type === "gloam") {
@@ -1126,7 +1163,7 @@ function drawEnemy(ctx, game, enemy) {
     ctx.fill();
   }
 
-  if (enemy.type !== "monolith" && enemy.type !== "cairn" && enemy.type !== "pyre" && enemy.type !== "pillar" && enemy.type !== "crag" && enemy.type !== "coil" && enemy.type !== "obelisk" && enemy.type !== "gloam" && enemy.type !== "hearth" && enemy.type !== "sliver" && enemy.type !== "coffer" && enemy.type !== "clinker" && enemy.type !== "barrow" && enemy.type !== "brick" && enemy.type !== "clamp" && enemy.type !== "bonfire" && enemy.type !== "inferno" && enemy.type !== "veil") {
+  if (enemy.type !== "monolith" && enemy.type !== "cairn" && enemy.type !== "pyre" && enemy.type !== "pillar" && enemy.type !== "crag" && enemy.type !== "coil" && enemy.type !== "gyre" && enemy.type !== "obelisk" && enemy.type !== "gloam" && enemy.type !== "hearth" && enemy.type !== "sliver" && enemy.type !== "coffer" && enemy.type !== "clinker" && enemy.type !== "barrow" && enemy.type !== "brick" && enemy.type !== "clamp" && enemy.type !== "bonfire" && enemy.type !== "inferno" && enemy.type !== "veil") {
     ctx.fillStyle = coreColor(enemy);
     ctx.beginPath();
     ctx.arc(x, y, Math.max(3, enemy.radius * 0.42), 0, Math.PI * 2);

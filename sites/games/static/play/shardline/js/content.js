@@ -105,6 +105,7 @@ const ENEMIES = {
   pillar: { hp: 100, speed: 36, radius: 18, color: "#9ec4ff", children: ["plate", "plate"], immune: [], camo: false, note: "A pale column. Plates walk out." },
   crag: { hp: 240, speed: 16, radius: 40, color: "#8ea384", children: ["geode", "geode", "geode"], immune: [], camo: false, note: "Slow and wide. Three Geodes walk out." },
   coil: { hp: 108, speed: 56, radius: 22, color: "#ff6a3d", children: ["cinder", "cinder", "cinder", "cinder", "cinder", "cinder"], immune: [], camo: false, note: "Quick. Cinders walk out." },
+  gyre: { hp: 320, speed: 22, radius: 40, color: "#3d5cff", children: ["coil", "coil", "coil"], immune: [], camo: false, note: "Slow and blue. Three Coils walk out, and those shed Cinders." },
   obelisk: { hp: 180, speed: 24, radius: 22, color: "#e4c56a", children: ["pillar", "pillar"], immune: [], camo: false, note: "Two Pillars walk out." },
   gloam: { hp: 140, speed: 24, radius: 26, color: "#7ee0d0", children: ["glimmer", "glimmer", "glimmer", "glimmer", "glimmer", "glimmer"], immune: [], camo: false, note: "The lantern can be seen. The Glimmers inside cannot, until something reveals them." },
   hearth: { hp: 200, speed: 18, radius: 36, color: "#a84832", children: ["spire", "spire", "spire"], immune: [], camo: false, note: "Slow. Three Spires walk out." },
@@ -354,9 +355,9 @@ const WAVES = [
   { hint: "The Monolith walks. A quill bites, a prism tracks it, a kiln cracks what it sheds.", groups: [{ type: "monolith", count: 1, gap: 0.5 }, { type: "plate", count: 5, gap: 0.5 }, { type: "glimmer", count: 8, gap: 0.36 }, { type: "cinder", count: 6, gap: 0.3 }] },
 ];
 
-// Waves 21 through 200 are the charted curve. Wave 201 and after keep the same
-// slope with the swarm caps lifted. That stretch is not part of the measured
-// road: here be dragons. A group `hp` replaces that body's own hit points and
+// Waves 21 through 200 are the charted curve. Wave 201 through 300 are measured
+// too: the same slope, with the caps rising slowly enough that a ranked road
+// still holds. Past that, here be dragons. A group `hp` replaces that body's own hit points and
 // leaves its children alone. Thick shells and
 // Bulwarks grow faster than a rank-2 tower can chew, which is what the later
 // ranks are for. Swarm counts grow slower, so a handful of grown towers beat
@@ -384,7 +385,12 @@ function lateBossHp(n) {
   const curved = 420 + step * 13 + step * step * 0.1;
   if (step <= 60) return snapThick(curved);
   const hinge = 420 + 60 * 13 + 60 * 60 * 0.1;
-  return snapThick(hinge + (step - 60) * 22);
+  const linear = snapThick(hinge + (step - 60) * 22);
+  if (n <= 200) return linear;
+  // A fast Coil on Kiln Road was leaving with a scrap of health. Past the
+  // chart the shell still thickens, at a step that chase can finish.
+  const chart = snapThick(hinge + (180 - 60) * 22);
+  return snapThick(chart + (n - 200) * 3);
 }
 
 function lateBulwarkHp(n) {
@@ -393,7 +399,23 @@ function lateBulwarkHp(n) {
   // crack the walls, and a swift quill on the gate takes what they shed.
   // The late walls thicken more slowly so the last one is not still walking
   // when the children start.
-  return Math.round(18 + step * 1.5 + step * step * 0.008);
+  const curved = Math.round(18 + step * 1.5 + step * step * 0.008);
+  if (n <= 200) return curved;
+  // Twelve walls at the chart thickness still fall on Kiln Road once they
+  // thicken further. Past the chart the pack stays that thick. The shells
+  // and the longer files are what keep climbing.
+  const chartStep = 180;
+  return Math.round(18 + chartStep * 1.5 + chartStep * chartStep * 0.008);
+}
+
+function pastChartCap(n, cap) {
+  if (n <= 200) return cap;
+  return cap + Math.ceil((n - 200) / 25);
+}
+
+function pastChartWalls(n, cap) {
+  if (n <= 200) return cap;
+  return cap + Math.floor((n - 200) / 40);
 }
 
 function latePay(n) {
@@ -412,6 +434,7 @@ function lateHint(kind, shape) {
   if (shape === "crag") return "A slow Crag. It sheds three Geodes, and the drone stays for them.";
   if (shape === "brace") return "A shell and a Cairn on the road together. Two drones, two foes.";
   if (shape === "coil") return "Two Coils, one after the other. Each drone can lock one.";
+  if (shape === "gyre") return "Two Gyres, spaced apart. Each breaks into three Coils. Each drone can lock one.";
   if (shape === "obelisk") return "An Obelisk. It sheds two Pillars.";
   if (shape === "gloam") return "A Gloam. It sheds Glimmers. A Beacon lets every tower see them.";
   if (shape === "hearth") return "A Hearth. It sheds three Spires. A brood can lock each one.";
@@ -484,6 +507,11 @@ function shellGroups(n, scale, salt) {
   if ((salt || 0) === 0 && (n === 136 || n === 176)) {
     return { shape: "inferno", groups: [{ type: "inferno", count: 1, gap: 0.5, hp: hp }] };
   }
+  // Two fat bodies, far enough apart that one pot does not cover both. Each
+  // sheds ordinary Coils. Named waves only, after 100, so the 13-shape cycle stays.
+  if ((salt || 0) === 0 && (n === 112 || n === 128 || n === 152)) {
+    return { shape: "gyre", groups: [{ type: "gyre", count: 2, gap: 9.6, hp: snapThick(hp * 0.58) }] };
+  }
   if ((salt || 0) === 2 && (n === 148 || n === 180)) {
     return { shape: "bonfire", groups: [{ type: "bonfire", count: 1, gap: 0.5, hp: snapThick(hp * 0.7) }] };
   }
@@ -545,8 +573,10 @@ function generatedWave(n) {
   const groups = [];
   let shape = "";
   // Through wave 200 the caps keep a swarm from outrunning the charted defence.
-  // Past the chart the same slope continues with no ceiling.
-  const count = (base, per, cap) => lateCount(base, step, per, n > 200 ? 1000000 : cap);
+  // Past the chart a file gains one body every 25 waves. A Bulwark pack gains
+  // one every 40, because pierce cannot help with those.
+  const count = (base, per, cap) => lateCount(base, step, per, pastChartCap(n, cap));
+  const wallCount = (base, per, cap) => lateCount(base, step, per, pastChartWalls(n, cap));
   const hold = lateHold(step);
   if (kind === "rush") {
     pushStream(groups, "cinder", count(12, 0.38, 80), lateGap(0.5 - step * 0.0004, 0.34), 0);
@@ -585,7 +615,7 @@ function generatedWave(n) {
       takeShell(groups, shell, hold);
     }
   } else if (kind === "bulwark") {
-    const wall = count(4, 0.05, 12);
+    const wall = wallCount(4, 0.05, 12);
     const wallGap = lateGap(0.62 - step * 0.0004, 0.42);
     const wallHp = lateBulwarkHp(n);
     const wallBeat = wall >= 6 ? Math.ceil(wall / 2) : wall;
@@ -599,7 +629,7 @@ function generatedWave(n) {
     takeShell(groups, shell, hold);
     groups.push({
       type: "bulwark",
-      count: count(2, 0.025, 6),
+      count: wallCount(2, 0.025, 6),
       gap: 0.85,
       hp: Math.round(lateBulwarkHp(n) * 0.85),
       hold: hold,
