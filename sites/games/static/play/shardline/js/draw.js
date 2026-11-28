@@ -620,8 +620,122 @@ function drawObelisk(ctx, enemy, x, y) {
   ctx.fillRect(x - w * 1.2, y + enemy.radius - 3, w * 2.4, 6);
 }
 
+function drawGloam(ctx, enemy, x, y, now) {
+  const r = enemy.radius;
+  const glow = ctx.createRadialGradient(x, y, r * 0.1, x, y, r);
+  glow.addColorStop(0, "#e8fff8");
+  glow.addColorStop(0.45, enemy.color);
+  glow.addColorStop(1, "#1a4a48");
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.ellipse(x, y + 2, r * 0.82, r * 0.95, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#d8fff6";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(232, 255, 248, 0.85)";
+  ctx.lineWidth = 1.25;
+  ctx.beginPath();
+  ctx.moveTo(x - r * 0.42, y - r * 0.7);
+  ctx.lineTo(x - r * 0.42, y + r * 0.75);
+  ctx.moveTo(x, y - r * 0.9);
+  ctx.lineTo(x, y + r * 0.9);
+  ctx.moveTo(x + r * 0.42, y - r * 0.7);
+  ctx.lineTo(x + r * 0.42, y + r * 0.75);
+  ctx.stroke();
+  ctx.fillStyle = "#143834";
+  ctx.fillRect(x - r * 0.28, y - r * 1.15, r * 0.56, r * 0.28);
+  const pulse = 3 + Math.sin(now * 4 + enemy.id) * 1.2;
+  ctx.fillStyle = "#f4fff8";
+  ctx.beginPath();
+  ctx.arc(x, y + 2, pulse, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawHearth(ctx, enemy, x, y) {
+  const r = enemy.radius;
+  ctx.fillStyle = "#3a221c";
+  ctx.beginPath();
+  ctx.moveTo(x - r * 1.05, y + r * 0.55);
+  ctx.lineTo(x - r * 0.85, y - r * 0.45);
+  ctx.lineTo(x + r * 0.85, y - r * 0.45);
+  ctx.lineTo(x + r * 1.05, y + r * 0.55);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "#e7b089";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(231, 176, 137, 0.45)";
+  ctx.beginPath();
+  ctx.moveTo(x - r * 0.7, y - r * 0.1);
+  ctx.lineTo(x + r * 0.7, y - r * 0.1);
+  ctx.moveTo(x - r * 0.55, y + r * 0.18);
+  ctx.lineTo(x + r * 0.55, y + r * 0.18);
+  ctx.stroke();
+  const mouth = ctx.createRadialGradient(x, y + r * 0.15, 2, x, y + r * 0.15, r * 0.45);
+  mouth.addColorStop(0, "#ffe14a");
+  mouth.addColorStop(0.55, "#ff5a1f");
+  mouth.addColorStop(1, "#3a120c");
+  ctx.fillStyle = mouth;
+  ctx.beginPath();
+  ctx.ellipse(x, y + r * 0.12, r * 0.42, r * 0.32, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#2a1612";
+  ctx.fillRect(x - r * 0.72, y + r * 0.48, r * 0.22, r * 0.28);
+  ctx.fillRect(x + r * 0.5, y + r * 0.48, r * 0.22, r * 0.28);
+}
+
+function drawSliver(ctx, game, enemy, x, y) {
+  const ahead = pointAt(game.path, Math.min(game.path.length, enemy.dist + 28));
+  const back = pointAt(game.path, Math.max(0, enemy.dist - 10));
+  const ang = Math.atan2(ahead.y - back.y, ahead.x - back.x);
+  const r = enemy.radius;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(ang);
+  const g = ctx.createLinearGradient(-r * 1.8, 0, r * 1.8, 0);
+  g.addColorStop(0, "#f4fffc");
+  g.addColorStop(0.45, enemy.color);
+  g.addColorStop(1, "#6ec8c0");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(r * 2.1, 0);
+  ctx.lineTo(r * 0.15, r * 0.55);
+  ctx.lineTo(-r * 1.5, 0);
+  ctx.lineTo(r * 0.15, -r * 0.55);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 1.25;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawCoffer(ctx, enemy, x, y) {
+  const r = enemy.radius;
+  ctx.fillStyle = "#6a4a28";
+  ctx.fillRect(x - r, y - r * 0.55, r * 2, r * 1.15);
+  ctx.fillStyle = enemy.color;
+  ctx.fillRect(x - r * 0.92, y - r * 0.48, r * 1.84, r * 0.95);
+  ctx.strokeStyle = "#ffe7b0";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x - r * 0.92, y - r * 0.48, r * 1.84, r * 0.95);
+  ctx.beginPath();
+  ctx.moveTo(x - r * 0.92, y - r * 0.05);
+  ctx.lineTo(x + r * 0.92, y - r * 0.05);
+  ctx.stroke();
+  ctx.fillStyle = "#fff1c2";
+  ctx.beginPath();
+  ctx.moveTo(x, y - r * 0.22);
+  ctx.lineTo(x + r * 0.16, y);
+  ctx.lineTo(x, y + r * 0.28);
+  ctx.lineTo(x - r * 0.16, y);
+  ctx.closePath();
+  ctx.fill();
+}
+
 function drawEnemy(ctx, game, enemy) {
-  const heavy = enemy.type === "monolith" || enemy.type === "crag" || enemy.type === "obelisk";
+  const heavy = enemy.type === "monolith" || enemy.type === "crag" || enemy.type === "obelisk" || enemy.type === "hearth" || enemy.type === "coffer";
   const bob = heavy ? 0 : Math.sin(game.time * 5 + enemy.id) * 1.2;
   const x = enemy.x;
   const y = enemy.y + bob;
@@ -702,6 +816,14 @@ function drawEnemy(ctx, game, enemy) {
     drawCoil(ctx, enemy, x, y, game.time);
   } else if (enemy.type === "obelisk") {
     drawObelisk(ctx, enemy, x, y);
+  } else if (enemy.type === "gloam") {
+    drawGloam(ctx, enemy, x, y, game.time);
+  } else if (enemy.type === "hearth") {
+    drawHearth(ctx, enemy, x, y);
+  } else if (enemy.type === "sliver") {
+    drawSliver(ctx, game, enemy, x, y);
+  } else if (enemy.type === "coffer") {
+    drawCoffer(ctx, enemy, x, y);
   } else if (enemy.type === "monolith") {
     const g = ctx.createLinearGradient(x, y - 30, x, y + 24);
     g.addColorStop(0, "#f4e9ff");
@@ -723,7 +845,7 @@ function drawEnemy(ctx, game, enemy) {
     ctx.fill();
   }
 
-  if (enemy.type !== "monolith" && enemy.type !== "cairn" && enemy.type !== "pyre" && enemy.type !== "pillar" && enemy.type !== "crag" && enemy.type !== "coil" && enemy.type !== "obelisk") {
+  if (enemy.type !== "monolith" && enemy.type !== "cairn" && enemy.type !== "pyre" && enemy.type !== "pillar" && enemy.type !== "crag" && enemy.type !== "coil" && enemy.type !== "obelisk" && enemy.type !== "gloam" && enemy.type !== "hearth" && enemy.type !== "sliver" && enemy.type !== "coffer") {
     ctx.fillStyle = coreColor(enemy);
     ctx.beginPath();
     ctx.arc(x, y, Math.max(3, enemy.radius * 0.42), 0, Math.PI * 2);
@@ -743,7 +865,7 @@ function drawEnemy(ctx, game, enemy) {
   drawSnare(ctx, enemy, x, y, game.time);
 
   if (enemy.hpMax > 1) {
-    const w = enemy.radius >= 22 || enemy.type === "bulwark" ? 36 : 20;
+    const w = enemy.radius >= 22 || enemy.type === "bulwark" || enemy.type === "sliver" ? 36 : 20;
     const ratio = Math.max(0, enemy.hp / enemy.hpMax);
     ctx.fillStyle = "rgba(0,0,0,0.45)";
     ctx.fillRect(x - w / 2, y - enemy.radius - 10, w, 4);

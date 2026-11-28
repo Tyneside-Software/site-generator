@@ -104,6 +104,14 @@ const ENEMIES = {
   crag: { hp: 240, speed: 16, radius: 40, color: "#8ea384", children: ["geode", "geode", "geode"], immune: [], camo: false },
   coil: { hp: 108, speed: 56, radius: 22, color: "#ff6a3d", children: ["cinder", "cinder", "cinder", "cinder", "cinder", "cinder"], immune: [], camo: false },
   obelisk: { hp: 180, speed: 24, radius: 22, color: "#e4c56a", children: ["pillar", "pillar"], immune: [], camo: false },
+  // A visible lantern. The Glimmers inside are hidden, so the Beacon still has a job after the pop.
+  gloam: { hp: 140, speed: 24, radius: 26, color: "#7ee0d0", children: ["glimmer", "glimmer", "glimmer", "glimmer", "glimmer", "glimmer"], immune: [], camo: false },
+  // A low furnace. Three Spires walk out, one foe for each brood drone.
+  hearth: { hp: 200, speed: 18, radius: 36, color: "#a84832", children: ["spire", "spire", "spire"], immune: [], camo: false },
+  // A racing blade. It sheds one slow Spire, so the chase changes speed when it pops.
+  sliver: { hp: 72, speed: 64, radius: 14, color: "#d7fff6", children: ["spire"], immune: [], camo: false },
+  // A brass chest. The chest itself takes a bolt. The Bulwarks it sheds do not.
+  coffer: { hp: 168, speed: 26, radius: 28, color: "#c4a15a", children: ["bulwark", "bulwark"], immune: [], camo: false },
 };
 
 const TOWERS = {
@@ -364,6 +372,10 @@ function lateHint(kind, shape) {
   if (shape === "brace") return "A shell and a Cairn on the road together. Two drones, two foes.";
   if (shape === "coil") return "Two Coils, one after the other. Each drone can lock one.";
   if (shape === "obelisk") return "An Obelisk. It sheds two Pillars.";
+  if (shape === "gloam") return "A Gloam. It sheds Glimmers. A Beacon lets every tower see them.";
+  if (shape === "hearth") return "A Hearth. It sheds three Spires. A brood can lock each one.";
+  if (shape === "sliver") return "A Sliver. It runs, then sheds a Spire. The drone can stay for that.";
+  if (shape === "coffer") return "A Coffer. It sheds two Bulwarks. Pierce will not crack those.";
   if (kind === "boss" || kind === "parade") return "A thicker shell. A hive follows it. A briar holds it for the quill.";
   if (kind === "glimmers") return "More Glimmers than one beam can chew. A Beacon lets the others see.";
   if (kind === "bulwark") return "Pierce will not crack a Bulwark. A hotter kiln will.";
@@ -406,12 +418,11 @@ function examWave(n) {
   return null;
 }
 
-// From wave 48 the big body changes shape. Same guns: nothing here is immune
-// or hidden. A pair, a coil, a brace, and a trio put more than one lockable
-// body on the road, spaced so two drones each have a foe. A Cairn, a Crag,
-// and an Obelisk are one slow chunk. A Pyre sheds a crowd. Waves 40, 80, and
-// 200 stay a single Monolith so the measured shells keep their seat.
-const BIG_SHAPES = ["shell", "pair", "cairn", "pyre", "trio", "crag", "brace", "coil", "obelisk"];
+// From wave 48 the big body changes shape. The new bodies take the same guns.
+// None of them is immune or hidden. A Gloam's children are hidden, and a
+// Coffer's Bulwarks ignore pierce. A pair, a coil, a brace, and a trio put more than
+// one lockable body on the road. Waves 40, 80, and 200 stay a single Monolith.
+const BIG_SHAPES = ["shell", "pair", "cairn", "pyre", "trio", "crag", "brace", "coil", "obelisk", "gloam", "hearth", "sliver", "coffer"];
 
 function shellGroups(n, scale, salt) {
   const hp = snapThick(lateBossHp(n) * scale);
@@ -423,6 +434,14 @@ function shellGroups(n, scale, salt) {
   if (shape === "crag") return { shape, groups: [{ type: "crag", count: 1, gap: 0.5, hp: hp }] };
   if (shape === "coil") return { shape, groups: [{ type: "coil", count: 2, gap: 4.4, hp: snapThick(hp * 0.5) }] };
   if (shape === "obelisk") return { shape, groups: [{ type: "obelisk", count: 1, gap: 0.5, hp: hp }] };
+  // Same hit points as the shell it replaces. It is slower, and the Glimmers are the new part.
+  if (shape === "gloam") return { shape, groups: [{ type: "gloam", count: 1, gap: 0.5, hp: hp }] };
+  // Same hit points, slower still. The three Spires are born with road left.
+  if (shape === "hearth") return { shape, groups: [{ type: "hearth", count: 1, gap: 0.5, hp: hp }] };
+  // Fast. A full shell at this speed would leave the road before the drone finishes.
+  if (shape === "sliver") return { shape, groups: [{ type: "sliver", count: 1, gap: 0.5, hp: snapThick(hp * 0.42) }] };
+  // A little under a full shell. The Bulwarks are the part pierce cannot crack.
+  if (shape === "coffer") return { shape, groups: [{ type: "coffer", count: 1, gap: 0.5, hp: snapThick(hp * 0.9) }] };
   if (shape === "brace") {
     return {
       shape,

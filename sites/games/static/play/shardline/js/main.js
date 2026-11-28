@@ -900,7 +900,7 @@ function stageBattle() {
   }
   const kiln = game.towers.find((t) => t.kind === "kiln");
   if (kiln) upgradeTower(game, kiln.id, "A");
-  const parade = ["mote", "spark", "ember", "flare", "cinder", "plate", "bulwark", "glimmer", "geode", "spire", "pillar", "monolith", "cairn", "pyre", "crag", "coil", "obelisk"];
+  const parade = ["mote", "spark", "ember", "flare", "cinder", "plate", "bulwark", "glimmer", "geode", "spire", "pillar", "monolith", "cairn", "pyre", "crag", "coil", "obelisk", "gloam", "hearth", "sliver", "coffer"];
   parade.forEach((type, i) => spawnEnemy(game, type, 40 + i * 130));
   game.phase = "combat";
   game.wave = 10;
