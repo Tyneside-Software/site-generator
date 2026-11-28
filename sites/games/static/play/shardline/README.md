@@ -15,11 +15,13 @@ Then open `http://localhost:8765`.
 You have 50 lives and 650 gold. Enemies walk the road. Anything that leaves the gate costs lives equal to the layers still inside it. Popping a layer pays 1 gold, and a wave you survive also pays a round purse, so most quiets have something to buy. The file before the first Plate pays for a kiln. The file before the first Glimmer pays for a prism. Four roads share the waves. The first twenty are a lesson. After that the files keep coming, and they keep getting harder. Later shells are not all Monoliths. A Gloam sheds Glimmers, a Hearth sheds three Spires, a Sliver runs and leaves a Spire, and a Coffer sheds two Bulwarks. A Barrow is slow, and it breaks into three Monoliths. Clinker shrugs off a kiln. A quill chips it. A Brick is a big Clinker. A slow Clamp breaks into Bricks. A Bonfire sheds Cinders. A slow Inferno breaks into three Pyres, and those shed fast Cinders. A Gyre is a bigger blue Coil. Two of them walk apart, and each breaks into three Coils. Past the chart, a Henge breaks into Barrows, a Maelstrom breaks into Gyres, a Caldera breaks into Infernos, and a Keep breaks into Clamps. A kiln still cannot melt a Keep. Pick one road on the opening screen. Each road starts at 50 lives and 650 gold. The run ends when the gate breaks. A Veil is a thick Glimmer. It hides, and it sheds Glimmers. It walks in the glimmer files after wave 100.
 
 - **Quill** — the fast gun, and a short reach. The swift path shreds a file. The heavy path bites a thick body and still does 1 to anything thin. It shatters on Plate, chips Clinker and Brick, and cannot see Glimmer.
-- **Kiln** — cracks Plate and shatters on Clinker, Brick, and Clamp. A hot pot cracks a pack. The children still walk out. The kiln by the gate throws a little further, so those children stay in reach. A volley of small pots steps along a spaced file. It cannot see Glimmer.
+- **Kiln** — cracks Plate and shatters on Clinker, Brick, and Clamp. One hot pot and one volley are the crowd control. A further pot is a poor trade for a laser. The children still walk out. The kiln by the gate throws a little further, so those children stay in reach. It cannot see Glimmer.
 - **Prism** — the only tower that sees Glimmer and Veil. One path is the hard beam: one foe at a time, and the shot that cracks a single Bulwark. The other reaches further, and Beacon shows what hides to every other tower. Magic cracks Plate.
 - **Briar** — the partner for a short quill. A root holds one thick body still. A clinging slow keeps a whole file walking slowly. The prick is light and will not crack Plate.
 - **Hive** — one drone per fat shell. The ring only locks. The drone follows that foe until it pops, stays with everything that body sheds, and flies home once those descendants are gone. It will not lock a Plate or a Bulwark on its own. Up to three drones, one foe each, and the finished brood bites harder. A keener drone is for one fat shell: two drones will not share it, and a body of 1200 or more takes 6 from each bolt, more than a heavy quill manages on that one body. A poor buy against a file. It cannot see Glimmer.
-- **Laser** — a solid beam with a long reach. It stays on one foe until that body dies or walks out of range, then it takes the next Plate or Bulwark it can reach. It leaves a softer body when a Plate or a Bulwark comes into range. Those take the heavy bite. Anything else takes 1. It does not splash, and it cannot see Glimmer or Veil.
+- **Laser** — a solid beam with a long reach. It stays on one foe until that body dies or walks out of range, then it takes the next Plate or Bulwark it can reach. It leaves a softer body when a Plate or a Bulwark comes into range. Those take the heavy bite. Anything else takes 1. It does not splash, and it cannot see Glimmer or Veil. It is the better buy once two kilns are down.
+
+Plate shrugs off a quill. Clinker, Brick, and Clamp shrug off a kiln. A Glimmer hides, and anything but magic bites it for half, so the hard beam is what pops a thick one. Two kilns cover a pack. A laser is the better buy after that.
 
 Each tower has two upgrade paths and five ranks. Buying one path locks the other. The later ranks are how a tower keeps up, so the verge does not have to fill with base towers. Sell returns the full cost.
 
@@ -38,7 +40,7 @@ Shardline takes the Bloons TD 6 skeleton:
 - pierce, blast, and magic are different answers
 - Plate ignores pierce, the way lead ignores sharp shots
 - Clinker ignores blast, the way fired clay ignores the kiln. Brick and Clamp do the same
-- Glimmer is invisible unless a tower can see it or something reveals it
+- Glimmer is invisible unless a tower can see it or something reveals it, and anything but magic bites it for half
 - each tower commits to an upgrade path
 - First, Last, Strong, and Close are real targeting choices
 - lives, gold, and selling are the economy

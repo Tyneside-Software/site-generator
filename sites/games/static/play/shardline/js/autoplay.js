@@ -107,7 +107,10 @@ function reinforcementCost(kind, owned) {
   const included = kind === "quill" ? 4 : kind === "prism" ? 1 : 2;
   if (owned < included) return base;
   const n = owned - included + 1;
-  return Math.round(base * n * n * 1.5);
+  // Two kilns are the crowd control. A third costs more than another laser,
+  // so a stack of pots spends the purse and still leaves the plates.
+  const scale = kind === "kiln" ? 8 : 1.5;
+  return Math.round(base * n * n * scale);
 }
 
 function buyKind(game, kind, alongOverride, strict) {
@@ -230,7 +233,7 @@ function coreReady(game) {
     if (tower.kind === "prism" && (tower.rankA >= maxRank || tower.rankB >= maxRank)) prism = true;
     if (tower.kind === "briar" && tower.rankA >= maxRank) briar = true;
   }
-  return heavy >= 2 && wide >= 2 && prism && briar;
+  return heavy >= 2 && wide >= 1 && prism && briar;
 }
 
 function coverAlong(game) {
@@ -279,7 +282,10 @@ function freshPath(game, tower) {
   if (tower.kind === "prism") {
     let lances = 0;
     for (const other of game.towers) if (other !== tower && other.kind === "prism" && other.rankA > 0) lances += 1;
-    if (tower.rankA === 0 && tower.rankB === 0 && lances < 1) return "A";
+    // One beacon shows what hides. Further prisms are the hard beam.
+    // A Glimmer shrugs off half of every bite that is not magic, and a Coil
+    // on the short road needs more than one lance.
+    if (tower.rankA === 0 && tower.rankB === 0 && lances < 4) return "A";
     return "B";
   }
   if (tower.kind === "hive") {
@@ -357,16 +363,17 @@ function tryAlong(game, kind, spots) {
   return false;
 }
 
-// After the practised boxes, prisms and quills cover the bare road. Kilns
-// stop at nine: the hot pots, the volley, and a few reinforcements. That is
-// the pack tool, not a carpet. A quill still cannot touch a Bulwark.
+// After the practised boxes, prisms and quills cover the bare road. Lasers
+// take the gold a third kiln would have spent. Two kilns are the crowd
+// control. A quill still cannot touch a Bulwark.
 function placeOnBare(game, allow) {
   const have = countKinds(game);
   const spots = coverAlong(game);
   const late = spots.filter((spot) => spot.along >= 0.4);
   if (allow.prism && have.prism < 4 && tryAlong(game, "prism", spots)) return true;
+  if (allow.laser && have.laser < 8 && game.wave >= 40 && tryAlong(game, "laser", spots.filter((spot) => spot.along >= 0.2 && spot.along <= 0.92))) return true;
   if (allow.quill && have.quill < 6 && tryAlong(game, "quill", spots.filter((spot) => spot.along >= 0.3))) return true;
-  if (allow.kiln && have.kiln < 9 && tryAlong(game, "kiln", late.length ? late : spots)) return true;
+  if (allow.kiln && have.kiln < 2 && tryAlong(game, "kiln", late.length ? late : spots)) return true;
   return false;
 }
 
@@ -443,8 +450,11 @@ function laserSeat(game, index) {
   const spots = coverAlong(game).filter((spot) => spot.along >= 0.2 && spot.along <= 0.92);
   if (!spots.length) return stationFor("laser", index, game.road);
   if (index >= 2) {
-    const late = spots.filter((spot) => spot.along >= 0.75);
-    if (late.length) return late[0].along;
+    // Later beams take the next bare stretches. A fixed band left the fold,
+    // where Kiln Road actually holds a pack, with no gun on it.
+    const rest = spots.filter((spot) => spot.along >= 0.35);
+    const list = rest.length ? rest : spots;
+    return list[Math.min(index - 2, list.length - 1)].along;
   }
   return spots[Math.min(index, spots.length - 1)].along;
 }
@@ -457,7 +467,7 @@ function ensureSibling(game, allow) {
   const prisms = game.towers.filter((tower) => tower.kind === "prism");
   const briars = game.towers.filter((tower) => tower.kind === "briar");
   const unranked = (tower) => tower.rankA === 0 && tower.rankB === 0;
-  if (allow.kiln && !kilns.some((tower) => tower.rankB > 0) && !kilns.some(unranked)) {
+  if (allow.kiln && kilns.length < 2 && !kilns.some((tower) => tower.rankB > 0) && !kilns.some(unranked)) {
     if (buyKind(game, "kiln", 0.5, true) || buyKind(game, "kiln")) return true;
   }
   if (allow.prism && !prisms.some((tower) => tower.rankA > 0) && !prisms.some(unranked)) {
@@ -514,11 +524,14 @@ function ensureLaser(game, allow) {
     return climbPath(game, reach, "B", maxRank);
   }
   const second = lasers.filter((tower) => tower.rankA > 0);
-  if (second.length < 2) {
+  // One long beam, then plate guns. Eight is the purse a kiln stack used to take.
+  if (second.length < 7) {
     if (bare) return climbPath(game, bare, "A", maxRank);
-    return buyLaser(2);
+    return buyLaser(second.length + 1);
   }
-  if (second[1].rankA < maxRank) return climbPath(game, second[1], "A", maxRank);
+  for (let i = 1; i < second.length; i++) {
+    if (second[i].rankA < maxRank) return climbPath(game, second[i], "A", maxRank);
+  }
   return false;
 }
 
@@ -598,7 +611,7 @@ function biteShort(game) {
 
 function climb(game, allow) {
   // Sibling paths wait until this set can hold. Buying them earlier spends
-  // the quiet that should be growing the two heavy quills and two hot kilns.
+  // the quiet that should be growing the two heavy quills and the hot kiln.
   if (coreReady(game)) return false;
   const ceiling = maxRank;
   const thick = nextThick(game);
@@ -620,11 +633,21 @@ function climb(game, allow) {
     if (heavy.length < 2 && heavy[0] && heavy[0].rankB >= ceiling && game.gold >= TOWERS.quill.cost + 200 && buyKind(game, "quill")) return true;
   }
   if (allow.kiln && (plates > 0 || rush)) {
-    const wide = game.towers.filter((tower) => tower.kind === "kiln" && tower.rankB === 0);
-    for (const pot of wide) {
+    const pots = game.towers.filter((tower) => tower.kind === "kiln");
+    const volley = pots.some((tower) => tower.rankB > 0);
+    for (const pot of pots) {
+      if (pot.rankB > 0) {
+        if (climbPath(game, pot, "B", ceiling)) return true;
+        continue;
+      }
+      // The first kiln is the hot pot. The other one is the volley.
+      // Opening that second pot on the hot path is how the stack used to start.
+      if (pot !== kiln && !volley) {
+        if (climbPath(game, pot, "B", ceiling)) return true;
+        continue;
+      }
       if (climbPath(game, pot, "A", ceiling)) return true;
     }
-    if (wide.length < 2 && wide[0] && wide[0].rankA >= ceiling && game.gold >= TOWERS.kiln.cost + 200 && buyKind(game, "kiln")) return true;
   }
   if (allow.prism && glimmers >= 4 && climbPath(game, prism, prism && prism.rankA > 0 ? "A" : "B", ceiling)) return true;
   if (allow.briar && thick && climbPath(game, briar, briar && briar.rankB > 0 ? "B" : "A", ceiling)) return true;
@@ -640,8 +663,8 @@ function climb(game, allow) {
   }
   if (allow.kiln) {
     for (const pot of game.towers) {
-      if (pot.kind !== "kiln" || pot.rankB > 0 || pot === kiln) continue;
-      if (climbPath(game, pot, "A", ceiling)) return true;
+      if (pot.kind !== "kiln" || pot === kiln || pot.rankA > 0) continue;
+      if (climbPath(game, pot, "B", ceiling)) return true;
     }
   }
   if (allow.quill && raiseQuills(game)) return true;

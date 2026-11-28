@@ -95,8 +95,8 @@ const ENEMIES = {
   plate: { hp: 1, speed: 70, radius: 13, color: "#d5dee6", children: ["flare", "flare"], immune: ["pierce"], camo: false, note: "A quill shatters on it. A kiln cracks it." },
   bulwark: { hp: 12, speed: 58, radius: 15, color: "#7f8c99", children: ["plate"], immune: ["pierce"], camo: false, note: "Thicker than Plate. A quill still does nothing. A kiln or a prism cracks it." },
   clinker: { hp: 1, speed: 46, radius: 14, color: "#6a5344", children: ["spark", "spark"], immune: ["blast"], camo: false, note: "Fired clay. A kiln cannot melt it. A quill chips it." },
-  glimmer: { hp: 1, speed: 132, radius: 10, color: "#c084fc", children: ["ember"], immune: [], camo: true, note: "Hides from a quill and a kiln. A prism can see it. A Beacon shows it to every tower." },
-  veil: { hp: 64, speed: 42, radius: 22, color: "#8b6cff", children: ["glimmer", "glimmer", "glimmer", "glimmer"], immune: [], camo: true, note: "A large Glimmer. It hides, and it is thick. A prism can see it. A Beacon shows it. It sheds Glimmers." },
+  glimmer: { hp: 1, speed: 132, radius: 10, color: "#c084fc", children: ["ember"], immune: [], resist: ["pierce", "blast", "laser"], camo: true, note: "Hides from a quill and a kiln. Anything but magic bites for half. A prism can see it, and the hard beam pops it." },
+  veil: { hp: 80, speed: 42, radius: 22, color: "#8b6cff", children: ["glimmer", "glimmer", "glimmer", "glimmer"], immune: [], resist: ["pierce", "blast", "laser"], camo: true, note: "A large Glimmer. It hides, and it is thick. Anything but magic bites for half. A prism can see it. It sheds Glimmers." },
   geode: { hp: 12, speed: 48, radius: 16, color: "#ff9f1c", children: ["plate", "plate"], immune: [], camo: false, note: "A quill chews the shell. Plates walk out." },
   spire: { hp: 48, speed: 40, radius: 18, color: "#d7c4ff", children: ["plate", "plate"], immune: [], camo: false, note: "Thick. A heavy quill chews it." },
   monolith: { hp: 162, speed: 34, radius: 26, color: "#b388ff", children: ["geode", "geode"], immune: [], camo: false, note: "The shell. A late one is thicker than this base. The drone can stay for what it sheds." },
@@ -160,12 +160,12 @@ const TOWERS = {
     hotkey: "2",
     cost: 260,
     role: "Blast a pack. Cracks Plate.",
-    blurb: "Cracks Plate, and shatters on Clinker, Brick, and Clamp. A hot pot cracks a pack. The children still walk out. The kiln by the gate throws a little further, so those children stay in reach. A volley lands on the foe and to either side of it. A single thick body is still the quill's work. It cannot see a Glimmer.",
+    blurb: "Cracks Plate, and shatters on Clinker, Brick, and Clamp. One hot pot and one volley are the crowd control. A further pot is a poor trade for a laser. The children still walk out. The kiln by the gate throws a little further, so those children stay in reach. It cannot see a Glimmer.",
     attack: "bomb",
     range: 124,
-    cooldown: 1.05,
+    cooldown: 1.18,
     damage: 1,
-    splash: 70,
+    splash: 58,
     shotSpeed: 260,
     damageType: "blast",
     sees: false,
@@ -303,12 +303,12 @@ const TOWERS = {
     hotkey: "6",
     cost: 340,
     role: "Long beam. One Plate at a time.",
-    blurb: "A solid beam. It stays on one foe until that body dies or walks out of range, then it takes the next Plate or Bulwark it can reach. It leaves a softer body when a Plate or a Bulwark comes into range. Those take the heavy bite. Anything else takes 1. It does not splash, and it cannot see a Glimmer or a Veil.",
+    blurb: "A solid beam. It stays on one foe until that body dies or walks out of range, then it takes the next Plate or Bulwark it can reach. It leaves a softer body when a Plate or a Bulwark comes into range. Those take the heavy bite. Anything else takes 1. It does not splash, and it cannot see a Glimmer or a Veil. It is the better buy once two kilns are down.",
     attack: "laser",
     range: 150,
-    cooldown: 1.05,
+    cooldown: 0.95,
     damage: 1,
-    plate: 3,
+    plate: 4,
     damageType: "laser",
     sees: false,
     upgrades: {
@@ -317,14 +317,14 @@ const TOWERS = {
         { name: "Deep Glass", cost: 280, text: "Damage 8 to a body a quill cannot bite.", fx: { plate: 8 } },
         { name: "White Bore", cost: 500, text: "Damage 11 to Plate and Bulwark. Still one foe.", fx: { plate: 11 } },
         { name: "Platebore", cost: 820, text: "Damage 14 to a body a quill cannot bite.", fx: { plate: 14 } },
-        { name: "Heartglass", cost: 1200, text: "Damage 18 to Plate and Bulwark. Anything else still takes 1.", fx: { plate: 18 } },
+        { name: "Heartglass", cost: 1200, text: "Damage 30 to Plate and Bulwark, fired faster. Anything else still takes 1.", fx: { plate: 30, cooldown: 0.78 } },
       ],
       B: [
         { name: "Far Glass", cost: 140, text: "A longer beam.", fx: { range: 168 } },
         { name: "Long Glass", cost: 240, text: "Further still. Still one foe.", fx: { range: 186 } },
         { name: "Keen Glass", cost: 420, text: "Further, and the beam ticks a little faster.", fx: { range: 200, cooldown: 0.92 } },
         { name: "White Reach", cost: 680, text: "Further. Damage 4 to Plate and Bulwark.", fx: { range: 214, plate: 4 } },
-        { name: "Dayglass", cost: 980, text: "The longest beam. It ticks faster. Damage 5 to a body a quill cannot bite.", fx: { range: 228, cooldown: 0.82, plate: 5 } },
+        { name: "Dayglass", cost: 980, text: "The longest beam. It ticks faster. Damage 8 to a body a quill cannot bite.", fx: { range: 228, cooldown: 0.82, plate: 8 } },
       ],
     },
   },
@@ -569,6 +569,13 @@ function lateHold(step) {
 
 // A file of six or more arrives as two beats. A shorter one stays one pack,
 // and a lead holds the road quiet before it.
+function setGroupHp(groups, type, hp) {
+  if (!hp) return;
+  for (let i = 0; i < groups.length; i++) {
+    if (groups[i].type === type) groups[i].hp = hp;
+  }
+}
+
 function pushStream(groups, type, count, gap, lead) {
   if (count <= 0) return;
   const beat = count >= 6 ? Math.ceil(count / 2) : count;
@@ -611,6 +618,9 @@ function generatedWave(n) {
     pushStream(groups, "flare", count(6, 0.08, 24), 0.48, hold);
   } else if (kind === "glimmers") {
     pushStream(groups, "glimmer", count(8, 0.22, 48), lateGap(0.5 - step * 0.0004, 0.36), 0);
+    // The lesson glimmers stay one pop. Later files are thick, so half a quill
+    // bite is not enough and the hard beam earns its gold.
+    setGroupHp(groups, "glimmer", n >= 160 ? 10 : n >= 80 ? 6 : 0);
     pushStream(groups, "cinder", count(6, 0.1, 28), 0.46, hold);
     // After wave 100, so the beamless road is unchanged. One thick hider, then two.
     if (n >= 126) pushStream(groups, "veil", n >= 175 ? 2 : 1, 1.1, hold);
@@ -629,6 +639,7 @@ function generatedWave(n) {
   } else if (kind === "mixed") {
     pushStream(groups, "plate", count(4, 0.07, 18), 0.58, 0);
     pushStream(groups, "glimmer", count(6, 0.09, 28), 0.48, hold);
+    setGroupHp(groups, "glimmer", n >= 160 ? 10 : n >= 80 ? 6 : 0);
     pushStream(groups, "cinder", count(5, 0.08, 24), 0.44, hold);
     if (step >= 40) {
       const shell = shellGroups(n, 0.62, 1);

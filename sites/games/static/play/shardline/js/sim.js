@@ -226,6 +226,7 @@ function spawnEnemy(game, type, dist, hp) {
     radius: def.radius,
     childTypes: def.children.slice(),
     immune: def.immune.slice(),
+    resist: (def.resist || []).slice(),
     camo: def.camo,
     dist,
     alive: true,
@@ -259,6 +260,12 @@ function immuneTo(enemy, type) {
   return enemy.immune.indexOf(type) !== -1;
 }
 
+// A resisted bite still lands. Half, rounded up, and never less than 1.
+function resistedDamage(enemy, type, damage) {
+  if (damage <= 0 || !enemy.resist || enemy.resist.indexOf(type) < 0) return damage;
+  return Math.max(1, Math.ceil(damage / 2));
+}
+
 function burst(game, x, y, color, n, reach) {
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + hash(game.nextId, i);
@@ -284,6 +291,7 @@ function floater(game, x, y, text, color) {
 function soak(game, enemy, damage, type, ignoreImmunity, bucket, spill) {
   if (!enemy || !enemy.alive || damage <= 0) return;
   if (!ignoreImmunity && immuneTo(enemy, type)) return;
+  if (!ignoreImmunity) damage = resistedDamage(enemy, type, damage);
   const use = Math.min(enemy.hp, damage);
   enemy.hp -= use;
   game.gold += use;
