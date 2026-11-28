@@ -40,6 +40,7 @@ function createAudio() {
         if (event.type === "place") tone(180, 0.09, "triangle", 0.05);
         else if (event.type === "pop") tone(620, 0.04, "square", 0.03);
         else if (event.type === "shoot" && event.kind === "bomb") tone(140, 0.08, "sawtooth", 0.03);
+        else if (event.type === "shoot" && event.kind === "laser") tone(740, 0.03, "sine", 0.015);
         else if (event.type === "leak") tone(90, 0.2, "sawtooth", 0.05);
         else if (event.type === "upgrade") tone(440, 0.08, "triangle", 0.04);
         else if (event.type === "win") {

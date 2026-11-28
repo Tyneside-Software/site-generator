@@ -35,6 +35,7 @@ function createGame(roadIndex) {
     blocked: map.blocked,
     samples: map.samples,
     scenery: road.scenery,
+    seen: {},
   };
 }
 
@@ -67,6 +68,7 @@ function statsFor(tower) {
     aura: base.aura || base.cooldown,
     thick: base.thick || 0,
     thickAt: base.thickAt || 0,
+    plate: base.plate == null ? base.damage : base.plate,
     drones: base.drones || 0,
     droneSpeed: base.droneSpeed || 0,
   };
@@ -75,6 +77,7 @@ function statsFor(tower) {
   if (chosen) {
     for (let i = 0; i < rank; i++) Object.assign(stats, base.upgrades[chosen][i].fx);
   }
+  if (tower.shedReach) stats.range += tower.shedReach;
   return stats;
 }
 
@@ -133,6 +136,7 @@ function placeTower(game, kind, col, row) {
     aura: 0,
     rootCd: 1.2,
     fired: -10,
+    lockId: 0,
     drones: [],
   };
   if (kind === "hive") ensureDrones(game, tower);
@@ -199,8 +203,18 @@ function enemyRbe(enemy) {
   return total;
 }
 
+function seenTypes(game) {
+  const found = [];
+  if (!game.seen) return found;
+  for (const type in ENEMIES) {
+    if (game.seen[type]) found.push(type);
+  }
+  return found;
+}
+
 function spawnEnemy(game, type, dist, hp) {
   const def = ENEMIES[type];
+  if (game.seen && def) game.seen[type] = true;
   const max = hp && hp > 0 ? hp : def.hp;
   const enemy = {
     id: game.nextId++,
@@ -291,8 +305,14 @@ function soak(game, enemy, damage, type, ignoreImmunity, bucket, spill) {
     kid.ancestors = enemy.ancestors.concat(enemy.id);
     kids.push(kid);
   }
+  // A killing blow may nick a thick child for 1. That nick stops there.
+  // A child born at 1 hp is the shed: flares, cinders, glimmers. They walk
+  // at full health. A thick bite and a laser pass spill 0, so they nick nothing.
   if (excess > 0) {
-    for (const kid of kids) soak(game, kid, excess, type, true, bucket);
+    for (const kid of kids) {
+      if (kid.hpMax <= 1) continue;
+      soak(game, kid, 1, type, true, bucket, 0);
+    }
   }
 }
 
@@ -365,6 +385,63 @@ function pickTarget(game, tower, stats) {
     }
   }
   return worth || best;
+}
+
+function laserHeld(game, tower, stats) {
+  if (!tower.lockId) return null;
+  const held = game.enemies.find((enemy) => enemy.id === tower.lockId);
+  if (!held || !held.alive || !onField(held)) return null;
+  if (!visible(game, held, stats.sees)) return null;
+  if (!inRange(tower, held, stats.range)) return null;
+  // A Plate or a Bulwark is the job. The beam keeps one of those until it
+  // dies or leaves range. A softer lock is dropped the moment one of those
+  // walks into the beam, so a fat shell does not keep the gun while its
+  // plates leave. Two beams still split a pack: a plate lock is not broken
+  // just because another plate is also in range.
+  if (!immuneTo(held, "pierce")) {
+    for (const enemy of game.enemies) {
+      if (enemy === held || !enemy.alive || !onField(enemy)) continue;
+      if (!visible(game, enemy, stats.sees)) continue;
+      if (!inRange(tower, enemy, stats.range)) continue;
+      if (!immuneTo(enemy, "pierce")) continue;
+      tower.lockId = 0;
+      return null;
+    }
+  }
+  return held;
+}
+
+function laserAcquire(game, tower, stats) {
+  // The heavy bite is why this tower is on the road. Two beams split a pack
+  // of Plates. They share one only when it is the only body a quill cannot bite.
+  const taken = {};
+  for (const other of game.towers) {
+    if (other === tower || other.kind !== "laser" || !other.lockId) continue;
+    taken[other.lockId] = true;
+  }
+  let plate = null;
+  let plateKey = 0;
+  let shared = null;
+  let sharedKey = 0;
+  for (const enemy of game.enemies) {
+    if (!enemy.alive || !onField(enemy)) continue;
+    if (!visible(game, enemy, stats.sees)) continue;
+    if (!inRange(tower, enemy, stats.range)) continue;
+    if (!immuneTo(enemy, "pierce")) continue;
+    const key = targetKey(tower, enemy);
+    if (!shared || key > sharedKey) {
+      shared = enemy;
+      sharedKey = key;
+    }
+    if (taken[enemy.id]) continue;
+    if (!plate || key > plateKey) {
+      plate = enemy;
+      plateKey = key;
+    }
+  }
+  const next = plate || shared || pickTarget(game, tower, stats);
+  tower.lockId = next ? next.id : 0;
+  return next;
 }
 
 function aimAt(game, tower, enemy, shotSpeed, origin) {
@@ -476,22 +553,13 @@ function explode(game, shot) {
       burst(game, enemy.x, enemy.y, "#e4c4a8", 5);
       continue;
     }
-    const lived = enemy.hp;
     hitEnemy(game, enemy, shot.damage, shot.damageType);
     if (shot.burn && enemy.alive) {
       enemy.burnUntil = Math.max(enemy.burnUntil, game.time + shot.burn);
       if (enemy.burnNext < game.time) enemy.burnNext = game.time + 0.45;
-    } else if (shot.burn && !enemy.alive && lived > 0) {
-      // The body popped. Burning sticks to children spawned at this spot this hit.
-      for (const kid of game.enemies) {
-        if (!kid.alive || kid === enemy) continue;
-        if (Math.hypot(kid.x - shot.tx, kid.y - shot.ty) > 18) continue;
-        if (kid.burnUntil < game.time + shot.burn && kid.dist >= enemy.dist - 20) {
-          kid.burnUntil = game.time + shot.burn * 0.6;
-          if (kid.burnNext < game.time) kid.burnNext = game.time + 0.45;
-        }
-      }
     }
+    // A body that just popped sheds children at this spot. The burn stays on
+    // whoever survived the pot. It does not catch the shed.
   }
 }
 
@@ -511,6 +579,8 @@ function cloneTower(tower) {
     aura: tower.aura,
     rootCd: tower.rootCd,
     fired: tower.fired,
+    lockId: tower.lockId || 0,
+    shedReach: tower.shedReach || 0,
     drones: (tower.drones || []).map((drone) => ({
       id: drone.id,
       x: drone.x,
@@ -938,6 +1008,20 @@ function tick(game, dt) {
     const stats = statsFor(tower);
     if (stats.attack === "drone") {
       updateDrones(game, tower, stats, dt);
+      continue;
+    }
+    if (stats.attack === "laser") {
+      let target = laserHeld(game, tower, stats);
+      if (!target) target = laserAcquire(game, tower, stats);
+      tower.cooldown -= dt;
+      if (target && tower.cooldown <= 0) {
+        const bite = immuneTo(target, "pierce") ? Math.max(stats.damage, stats.plate || 0) : stats.damage;
+        hitEnemy(game, target, bite, stats.damageType, 0);
+        tower.fired = game.time;
+        tower.cooldown = stats.cooldown;
+        pushEvent(game, { type: "shoot", kind: "laser" });
+        if (!target.alive) laserAcquire(game, tower, stats);
+      }
       continue;
     }
     if (stats.attack === "aura") {

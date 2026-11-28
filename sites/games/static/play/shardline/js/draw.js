@@ -444,6 +444,77 @@ function drawBriar(ctx, tower, stats, now) {
   ctx.restore();
 }
 
+function laserMuzzle(tower, enemy) {
+  const originY = tower.y - 4;
+  if (!enemy) return { x: tower.x, y: originY - 16, ang: -Math.PI / 2 };
+  const ang = Math.atan2(enemy.y - originY, enemy.x - tower.x);
+  return {
+    x: tower.x + Math.cos(ang) * 16,
+    y: originY + Math.sin(ang) * 16,
+    ang: ang,
+  };
+}
+
+function laserTarget(game, tower) {
+  if (!game || !tower.lockId || !game.enemies) return null;
+  return game.enemies.find((enemy) => enemy.id === tower.lockId && enemy.alive) || null;
+}
+
+function drawLaser(ctx, tower, game) {
+  const enemy = laserTarget(game, tower);
+  const muzzle = laserMuzzle(tower, enemy);
+  ctx.save();
+  ctx.translate(tower.x, tower.y - 4);
+  ctx.fillStyle = "#14080c";
+  ctx.beginPath();
+  ctx.moveTo(-13, 14);
+  ctx.lineTo(13, 14);
+  ctx.lineTo(8, 5);
+  ctx.lineTo(-8, 5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "#3a1818";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.rotate(muzzle.ang);
+  ctx.fillStyle = "#2a1014";
+  ctx.fillRect(2, -3.2, 14, 6.4);
+  ctx.fillStyle = "#ff5a3c";
+  ctx.beginPath();
+  ctx.arc(16, 0, 3.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#fff4e6";
+  ctx.beginPath();
+  ctx.arc(16, 0, 1.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawLaserBeams(ctx, game) {
+  for (const tower of game.towers) {
+    if (tower.kind !== "laser") continue;
+    const enemy = laserTarget(game, tower);
+    if (!enemy) continue;
+    const muzzle = laserMuzzle(tower, enemy);
+    const pulse = 0.72 + Math.sin(game.time * 16 + tower.id) * 0.28;
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "rgba(255, 70, 48, " + (0.28 * pulse) + ")";
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(muzzle.x, muzzle.y);
+    ctx.lineTo(enemy.x, enemy.y);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(255, 90, 60, " + (0.95 * pulse) + ")";
+    ctx.lineWidth = 2.6;
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(255, 244, 230, 0.95)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
 function drawTower(ctx, game, tower) {
   const stats = statsFor(tower);
   ctx.fillStyle = "rgba(0,0,0,0.22)";
@@ -454,6 +525,7 @@ function drawTower(ctx, game, tower) {
   else if (tower.kind === "kiln") drawKiln(ctx, tower, stats, game.time);
   else if (tower.kind === "prism") drawPrism(ctx, tower, stats, game.time);
   else if (tower.kind === "hive") drawHive(ctx, tower, stats, game.time);
+  else if (tower.kind === "laser") drawLaser(ctx, tower, game);
   else drawBriar(ctx, tower, stats, game.time);
 
   const rank = tower.rankA + tower.rankB;
@@ -879,6 +951,37 @@ function drawBarrow(ctx, enemy, x, y) {
   ctx.stroke();
 }
 
+function drawVeil(ctx, enemy, x, y, now) {
+  const r = enemy.radius;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(Math.sin((now || 0) * 1.3 + enemy.id) * 0.06);
+  ctx.fillStyle = "#3a2468";
+  ctx.beginPath();
+  ctx.arc(0, 2, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = enemy.color;
+  ctx.beginPath();
+  ctx.arc(-r * 0.16, -r * 0.06, r * 0.72, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#d8ccff";
+  ctx.beginPath();
+  ctx.arc(r * 0.14, r * 0.02, r * 0.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#f4f0ff";
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.34, -r * 0.08);
+  ctx.quadraticCurveTo(0, r * 0.16, r * 0.4, r * 0.02);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(244, 240, 255, 0.55)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.86, 0.4, 2.2);
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawEnemy(ctx, game, enemy) {
   const heavy = enemy.type === "monolith" || enemy.type === "crag" || enemy.type === "obelisk" || enemy.type === "hearth" || enemy.type === "coffer" || enemy.type === "barrow" || enemy.type === "clamp" || enemy.type === "inferno";
   const bob = heavy ? 0 : Math.sin(game.time * 5 + enemy.id) * 1.2;
@@ -1000,6 +1103,8 @@ function drawEnemy(ctx, game, enemy) {
     drawBonfire(ctx, enemy, x, y, game.time);
   } else if (enemy.type === "inferno") {
     drawInferno(ctx, enemy, x, y, game.time);
+  } else if (enemy.type === "veil") {
+    drawVeil(ctx, enemy, x, y, game.time);
   } else if (enemy.type === "monolith") {
     const g = ctx.createLinearGradient(x, y - 30, x, y + 24);
     g.addColorStop(0, "#f4e9ff");
@@ -1021,7 +1126,7 @@ function drawEnemy(ctx, game, enemy) {
     ctx.fill();
   }
 
-  if (enemy.type !== "monolith" && enemy.type !== "cairn" && enemy.type !== "pyre" && enemy.type !== "pillar" && enemy.type !== "crag" && enemy.type !== "coil" && enemy.type !== "obelisk" && enemy.type !== "gloam" && enemy.type !== "hearth" && enemy.type !== "sliver" && enemy.type !== "coffer" && enemy.type !== "clinker" && enemy.type !== "barrow" && enemy.type !== "brick" && enemy.type !== "clamp" && enemy.type !== "bonfire" && enemy.type !== "inferno") {
+  if (enemy.type !== "monolith" && enemy.type !== "cairn" && enemy.type !== "pyre" && enemy.type !== "pillar" && enemy.type !== "crag" && enemy.type !== "coil" && enemy.type !== "obelisk" && enemy.type !== "gloam" && enemy.type !== "hearth" && enemy.type !== "sliver" && enemy.type !== "coffer" && enemy.type !== "clinker" && enemy.type !== "barrow" && enemy.type !== "brick" && enemy.type !== "clamp" && enemy.type !== "bonfire" && enemy.type !== "inferno" && enemy.type !== "veil") {
     ctx.fillStyle = coreColor(enemy);
     ctx.beginPath();
     ctx.arc(x, y, Math.max(3, enemy.radius * 0.42), 0, Math.PI * 2);
@@ -1167,6 +1272,7 @@ function draw(ctx, game, view) {
   drawBriarTethers(ctx, game);
   drawBriarLashes(ctx, game);
   drawShots(ctx, game);
+  drawLaserBeams(ctx, game);
 
   for (const particle of game.particles) {
     ctx.globalAlpha = Math.max(0, particle.life / particle.max);

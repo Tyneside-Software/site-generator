@@ -17,6 +17,9 @@ function stationFor(kind, index, road) {
     prism: [0.28, 0.7],
     briar: [0.62, 0.93],
     hive: [0.24, 0.42],
+    // The plate gun sits where a long sightline crosses the middle. The second
+    // beam sits further down, and its path grows the reach toward the gate.
+    laser: [0.48, 0.74],
   };
   const table = road === 3 ? quiet : {
     // First quill is the heavy gun on the middle straight. The next two are the
@@ -30,6 +33,7 @@ function stationFor(kind, index, road) {
     // meets the next bodies on the return straight, still with half the road
     // ahead. An exit seat would lock them where the chase is already over.
     hive: [0.24, 0.42],
+    laser: [0.46, 0.72],
   };
   const list = table[kind] || [0.4];
   return list[Math.min(index, list.length - 1)];
@@ -83,7 +87,7 @@ function rankedTiles(game, range) {
 }
 
 function countKinds(game) {
-  const have = { quill: 0, kiln: 0, prism: 0, briar: 0, hive: 0 };
+  const have = { quill: 0, kiln: 0, prism: 0, briar: 0, hive: 0, laser: 0 };
   for (const tower of game.towers) have[tower.kind] += 1;
   return have;
 }
@@ -131,8 +135,12 @@ function buyKind(game, kind, alongOverride, strict) {
     // last children walk the exit. Cinder Bend's gate is inside the field, so
     // a kiln that actually sits on that last stretch does the same job.
     const seat = kind === "kiln" ? towerAlong(game, tower) : 0;
-    const shed = kind === "kiln" && (game.road === 0 ? along >= 0.8 : game.road === 2 && seat >= 0.8);
-    tower.targeting = shed ? "first" : "strong";
+    const shed = kind === "kiln" && (game.road === 0 ? along >= 0.8 || seat >= 0.85 : game.road === 2 && seat >= 0.8);
+    // The fold kiln is the one that meets a shell's plates. Its throw reaches
+    // a little further down the last tenth. The blast itself stays the same size.
+    if (kind === "kiln" && seat >= 0.85) tower.shedReach = 50;
+    // A laser wants the lead Plate. Strong would sit on a fat shell and bite it for 1.
+    tower.targeting = kind === "laser" || shed ? "first" : "strong";
     return true;
   }
   return false;
@@ -251,6 +259,15 @@ function freshPath(game, tower) {
   if (tower.kind === "quill") {
     let heavy = 0;
     for (const other of game.towers) if (other.kind === "quill" && other.rankB > 0) heavy += 1;
+    // One swift quill sits on the gate, where a late shell sheds fast
+    // children. The other guns stay heavy: two on the practised seats,
+    // and further copies wherever they are not already on that gate.
+    const along = towerAlong(game, tower);
+    let gateSwift = 0;
+    for (const other of game.towers) {
+      if (other !== tower && other.kind === "quill" && other.rankA > 0 && towerAlong(game, other) >= 0.9) gateSwift += 1;
+    }
+    if (along >= 0.9 && gateSwift < 1) return "A";
     return heavy < 4 ? "B" : "A";
   }
   if (tower.kind === "kiln") {
@@ -269,6 +286,18 @@ function freshPath(game, tower) {
     let keen = 0;
     for (const other of game.towers) if (other !== tower && other.kind === "hive" && other.rankB > 0) keen += 1;
     if (tower.rankA === 0 && tower.rankB === 0 && keen < 1) return "B";
+    return "A";
+  }
+  if (tower.kind === "laser") {
+    let bores = 0;
+    let reaches = 0;
+    for (const other of game.towers) {
+      if (other === tower || other.kind !== "laser") continue;
+      if (other.rankA > 0) bores += 1;
+      if (other.rankB > 0) reaches += 1;
+    }
+    if (bores < 1) return "A";
+    if (reaches < 1) return "B";
     return "A";
   }
   let clings = 0;
@@ -328,16 +357,16 @@ function tryAlong(game, kind, spots) {
   return false;
 }
 
-// After the practised boxes, kilns line the later road and a few more prisms
-// cover it. Past this the grid is crowded and a quill still cannot touch a
-// Bulwark, so the purse is not spent on another short gun.
+// After the practised boxes, prisms and quills cover the bare road. Kilns
+// stop at nine: the hot pots, the volley, and a few reinforcements. That is
+// the pack tool, not a carpet. A quill still cannot touch a Bulwark.
 function placeOnBare(game, allow) {
   const have = countKinds(game);
   const spots = coverAlong(game);
   const late = spots.filter((spot) => spot.along >= 0.4);
-  if (allow.kiln && have.kiln < 16 && tryAlong(game, "kiln", late.length ? late : spots)) return true;
   if (allow.prism && have.prism < 4 && tryAlong(game, "prism", spots)) return true;
   if (allow.quill && have.quill < 6 && tryAlong(game, "quill", spots.filter((spot) => spot.along >= 0.3))) return true;
+  if (allow.kiln && have.kiln < 9 && tryAlong(game, "kiln", late.length ? late : spots)) return true;
   return false;
 }
 
@@ -389,8 +418,35 @@ function fieldSpecials(game, allow) {
     }
     return climbPath(game, lance, "A", shown);
   }
+  // A rank-2 plate gun, before the hard beam is finished. The beamless road
+  // still has an answer for Bulwark, and the lesson kiln is already down.
+  if (allow.laser && game.wave >= 40 && maxRank > 2) {
+    const lasers = game.towers.filter((tower) => tower.kind === "laser");
+    const bore = lasers.find((tower) => tower.rankA > 0);
+    const bareLaser = lasers.find((tower) => tower.rankA === 0 && tower.rankB === 0);
+    if (!bore || bore.rankA < shown) {
+      if (!bore && bareLaser) return climbPath(game, bareLaser, "A", shown);
+      if (!bore) {
+        const along = laserSeat(game, 0);
+        return buyKind(game, "laser", along, true) || buyKind(game, "laser", along - 0.08, true) || buyKind(game, "laser", along + 0.08, true) || buyKind(game, "laser", along, false);
+      }
+      return climbPath(game, bore, "A", shown);
+    }
+  }
   if (allow.prism && lance && coreReady(game) && lance.rankA < maxRank) return climbPath(game, lance, "A", maxRank);
   return false;
+}
+
+// The barest stretch that still has road ahead of the gate. A fixed fraction
+// lands in the hive cluster and the laser never gets a tile.
+function laserSeat(game, index) {
+  const spots = coverAlong(game).filter((spot) => spot.along >= 0.2 && spot.along <= 0.92);
+  if (!spots.length) return stationFor("laser", index, game.road);
+  if (index >= 2) {
+    const late = spots.filter((spot) => spot.along >= 0.75);
+    if (late.length) return late[0].along;
+  }
+  return spots[Math.min(index, spots.length - 1)].along;
 }
 
 // The file kiln, the hard beam, and the clinging briar are bought once the
@@ -435,15 +491,49 @@ function ensureHive(game, allow) {
   return false;
 }
 
+// The plate gun, then a longer beam. Both wait until the practised set is
+// finished, so the lesson kiln and the hard beam are not skipped for it.
+function ensureLaser(game, allow) {
+  if (!allow.laser || !placeSpread || maxRank <= 2 || game.wave < 40) return false;
+  const lasers = game.towers.filter((tower) => tower.kind === "laser");
+  const bore = lasers.find((tower) => tower.rankA > 0);
+  const reach = lasers.find((tower) => tower.rankB > 0);
+  const bare = lasers.find((tower) => tower.rankA === 0 && tower.rankB === 0);
+  const buyLaser = (index) => {
+    const along = laserSeat(game, index);
+    return buyKind(game, "laser", along, true) || buyKind(game, "laser", along - 0.08, true) || buyKind(game, "laser", along + 0.08, true) || buyKind(game, "laser", along, false);
+  };
+  if (!bore || bore.rankA < maxRank) {
+    if (!bore && bare) return climbPath(game, bare, "A", maxRank);
+    if (!bore) return buyLaser(0);
+    return climbPath(game, bore, "A", maxRank);
+  }
+  if (!reach || reach.rankB < maxRank) {
+    if (!reach && bare) return climbPath(game, bare, "B", maxRank);
+    if (!reach) return buyLaser(1);
+    return climbPath(game, reach, "B", maxRank);
+  }
+  const second = lasers.filter((tower) => tower.rankA > 0);
+  if (second.length < 2) {
+    if (bare) return climbPath(game, bare, "A", maxRank);
+    return buyLaser(2);
+  }
+  if (second[1].rankA < maxRank) return climbPath(game, second[1], "A", maxRank);
+  return false;
+}
+
 // Once the practised set is at rank 5, keep spending. Finish the towers already
 // down, field the sibling path of each tower, pair a briar with each heavy
-// quill, then fill the least-watched stretch.
+// quill, then the two lasers, then fill the least-watched stretch.
 function reinforce(game, allow) {
   if (!placeSpread || game.wave < 20 || maxRank <= 2 || !coreReady(game)) return false;
+  // Finish the guns already down, including Shellsting, before the plate
+  // guns climb past the rank that was bought for the bulwark waves.
   if (raiseOwned(game, allow)) return true;
   if (ensureSibling(game, allow)) return true;
   if (ensureHive(game, allow)) return true;
   if (partnerBriar(game, allow)) return true;
+  if (ensureLaser(game, allow)) return true;
   return placeOnBare(game, allow);
 }
 
@@ -562,7 +652,7 @@ function climb(game, allow) {
 // Returns true when gold was spent.
 function autoAct(game, allow) {
   if (!buildingOpen(game)) return false;
-  const use = allow || { quill: true, kiln: true, prism: true, briar: true, hive: true };
+  const use = allow || { quill: true, kiln: true, prism: true, briar: true, hive: true, laser: true };
   if (biteShort(game)) {
     callWave(game);
     return false;

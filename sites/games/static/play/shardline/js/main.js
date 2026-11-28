@@ -22,6 +22,7 @@ let announced = "";
 let inspectSig = "";
 let sendHtml = "";
 let autoHtml = "";
+let codexHeld = false;
 const view = { ghost: null, mx: 0, my: 0 };
 
 const els = {
@@ -39,6 +40,11 @@ const els = {
   shop: document.getElementById("shop"),
   inspect: document.getElementById("inspect"),
   roster: document.getElementById("roster"),
+  mobs: document.getElementById("mobs"),
+  mobsNote: document.getElementById("mobs-note"),
+  codex: document.getElementById("codex"),
+  codexNote: document.getElementById("codex-note"),
+  codexGrid: document.getElementById("codex-grid"),
   place: document.getElementById("place-card"),
   placeName: document.getElementById("place-name"),
   placeBlurb: document.getElementById("place-blurb"),
@@ -167,6 +173,7 @@ function gemColor(kind) {
   if (kind === "kiln") return "#ff9f1c";
   if (kind === "prism") return "#c084fc";
   if (kind === "hive") return "#5ce1ff";
+  if (kind === "laser") return "#ff5a3c";
   return "#b8ffb8";
 }
 
@@ -207,6 +214,122 @@ function pretty(type) {
   return type.charAt(0).toUpperCase() + type.slice(1);
 }
 
+function mobFacts(type) {
+  const def = ENEMIES[type];
+  const bits = [def.hp + " hp", "speed " + def.speed];
+  if (def.immune.indexOf("pierce") !== -1) bits.push("shrugs off a quill");
+  if (def.immune.indexOf("blast") !== -1) bits.push("shrugs off a kiln");
+  if (def.camo) bits.push("hides");
+  if (!def.children.length) bits.push("nothing inside");
+  else {
+    const tally = {};
+    const order = [];
+    for (const child of def.children) {
+      if (!tally[child]) {
+        tally[child] = 0;
+        order.push(child);
+      }
+      tally[child] += 1;
+    }
+    const shed = order.map((child) => {
+      const n = tally[child];
+      const name = pretty(child);
+      return n + " " + (n === 1 ? name : name + "s");
+    }).join(", ");
+    bits.push("breaks into " + shed);
+  }
+  return bits.join(" · ");
+}
+
+function paintMob(canvas, type) {
+  const def = ENEMIES[type];
+  const size = 180;
+  canvas.width = size;
+  canvas.height = size;
+  const g = canvas.getContext("2d");
+  g.clearRect(0, 0, size, size);
+  const enemy = {
+    id: 0,
+    type: type,
+    x: size / 2,
+    y: size / 2 + 8,
+    radius: def.radius,
+    color: def.color,
+    hp: def.hp,
+    hpMax: def.hp,
+    camo: def.camo,
+    revealedUntil: 1,
+    alive: true,
+    dist: Math.min(game.path.length * 0.35, 480),
+    childTypes: def.children,
+    rootUntil: 0,
+    slowUntil: 0,
+  };
+  drawEnemy(g, { time: 0, path: game.path }, enemy);
+}
+
+function renderCodex() {
+  const types = seenTypes(game);
+  els.codexNote.textContent = types.length
+    ? "Bodies that have walked this road. Hit points are the base. A late wave can send the same body thicker."
+    : "Nothing has walked this road yet.";
+  els.codexGrid.innerHTML = "";
+  for (const type of types) {
+    const card = document.createElement("article");
+    card.className = "mob";
+    card.dataset.type = type;
+    const portrait = document.createElement("canvas");
+    portrait.className = "mob-pic";
+    portrait.width = 180;
+    portrait.height = 180;
+    portrait.setAttribute("aria-hidden", "true");
+    const copy = document.createElement("div");
+    const title = document.createElement("h3");
+    title.textContent = pretty(type);
+    const note = document.createElement("p");
+    note.textContent = ENEMIES[type].note || "";
+    const facts = document.createElement("p");
+    facts.className = "mob-facts";
+    facts.textContent = mobFacts(type);
+    copy.appendChild(title);
+    copy.appendChild(note);
+    copy.appendChild(facts);
+    card.appendChild(portrait);
+    card.appendChild(copy);
+    els.codexGrid.appendChild(card);
+    paintMob(portrait, type);
+  }
+}
+
+function dismissCodex() {
+  els.codex.hidden = true;
+  codexHeld = false;
+  els.mobs.setAttribute("aria-pressed", "false");
+}
+
+function openCodex() {
+  if (!running) return;
+  if (els.codex.hidden) {
+    codexHeld = !game.paused;
+    if (codexHeld) game.paused = true;
+  }
+  renderCodex();
+  els.codex.hidden = false;
+  els.mobs.setAttribute("aria-pressed", "true");
+  sync();
+}
+
+function closeCodex() {
+  if (els.codex.hidden) return;
+  els.codex.hidden = true;
+  els.mobs.setAttribute("aria-pressed", "false");
+  if (codexHeld) {
+    game.paused = false;
+    codexHeld = false;
+  }
+  sync();
+}
+
 function sync() {
   const shownWave = game.wave === 0 ? "—" : String(game.wave);
   els.roadName.textContent = game.roadName || "Kiln Road";
@@ -215,6 +338,9 @@ function sync() {
   els.gold.textContent = String(game.gold);
   els.livesStat.classList.toggle("low", game.lives <= 12 && game.lives > 0);
   els.hint.textContent = game.hint || "";
+  const seenCount = seenTypes(game).length;
+  els.mobsNote.textContent = seenCount === 0 ? "Nothing seen yet." : seenCount === 1 ? "1 body seen on this road." : seenCount + " bodies seen on this road.";
+  els.mobs.setAttribute("aria-pressed", els.codex.hidden ? "false" : "true");
   els.speed.textContent = "Speed " + game.speed + "×";
   els.pause.textContent = game.paused ? "Resume" : "Pause";
   els.mute.textContent = audio.muted ? "Sound off" : "Sound on";
@@ -453,8 +579,10 @@ function towerFacts(spec) {
   if (spec.splash) bits.push("splash " + spec.splash);
   if (spec.pierce > 1) bits.push("pierce " + spec.pierce);
   if (spec.drones) bits.push(spec.drones + (spec.drones === 1 ? " drone" : " drones"));
-  if (spec.sees) bits.push("sees Glimmer");
-  else bits.push("blind to Glimmer");
+  if (spec.sees) bits.push("sees Glimmer and Veil");
+  else bits.push("blind to Glimmer and Veil");
+  if (spec.plate > spec.damage) bits.push(spec.plate + " vs Plate and Bulwark");
+  if (spec.attack === "laser") bits.push("holds one foe");
   if (spec.attack === "drone") bits.push("will not lock Plate");
   else if (spec.damageType === "pierce") bits.push("shatters on Plate, chips Clinker and Brick");
   else if (spec.damageType === "blast") bits.push("cracks Plate, shatters on Clinker, Brick, and Clamp");
@@ -478,9 +606,11 @@ function describeStats(stats) {
   if (stats.splash) bits.push("splash " + Math.round(stats.splash));
   if (stats.bombs > 1) bits.push(stats.bombs + " pots");
   if (stats.burn) bits.push("burns for " + seconds(stats.burn) + "s");
-  if (stats.sees) bits.push("sees Glimmer");
-  else if (stats.attack !== "beam") bits.push("blind to Glimmer");
-  if (stats.reveal) bits.push("reveals Glimmer");
+  if (stats.sees) bits.push("sees Glimmer and Veil");
+  else if (stats.attack !== "beam") bits.push("blind to Glimmer and Veil");
+  if (stats.reveal) bits.push("reveals Glimmer and Veil");
+  if (stats.plate > stats.damage) bits.push(stats.plate + " vs Plate and Bulwark");
+  if (stats.attack === "laser") bits.push("holds one foe");
   if (stats.root) bits.push("pins the strongest for " + seconds(stats.root) + "s");
   if (stats.slowDur > 0.5) bits.push("slow lingers " + seconds(stats.slowDur) + "s");
   if (stats.drones) bits.push(stats.drones + (stats.drones === 1 ? " drone" : " drones"));
@@ -518,6 +648,7 @@ function readMarks() {
 function showTitle() {
   running = false;
   endShown = false;
+  dismissCodex();
   const road = game ? game.road : 0;
   const speed = game ? game.speed : 1;
   game = createGame(road);
@@ -577,6 +708,7 @@ function previewRoad(index) {
 
 function showEnd() {
   if (game.phase !== "won" && game.phase !== "lost") return;
+  dismissCodex();
   const marks = remember();
   overlay.hidden = false;
   overlay.classList.remove("picking");
@@ -621,6 +753,7 @@ function remember() {
 }
 
 function startGame(index) {
+  dismissCodex();
   audio.resume();
   const speed = game.speed;
   const road = Number.isInteger(index) ? index : (game.road || 0);
@@ -700,6 +833,10 @@ function onClick(event) {
 }
 
 function onKey(event) {
+  if (!els.codex.hidden) {
+    if (event.key === "Escape") closeCodex();
+    return;
+  }
   if (event.key === " " && event.target === document.body) event.preventDefault();
   if (event.key === "a" || event.key === "A") {
     if (event.target && event.target.tagName === "INPUT") return;
@@ -718,6 +855,7 @@ function onKey(event) {
   else if (event.key === "3") chooseTower("prism");
   else if (event.key === "4") chooseTower("briar");
   else if (event.key === "5") chooseTower("hive");
+  else if (event.key === "6") chooseTower("laser");
   else if (event.key === "Escape") {
     view.ghost = null;
     game.selected = null;
@@ -802,6 +940,11 @@ els.mute.addEventListener("click", () => {
   audio.toggle();
   sync();
 });
+els.mobs.addEventListener("click", openCodex);
+els.codex.addEventListener("click", (event) => {
+  if (event.target === els.codex) closeCodex();
+});
+document.getElementById("codex-close").addEventListener("click", closeCodex);
 playButton.addEventListener("click", () => {
   endShown = false;
   if (game.phase === "lost") replayWave();
@@ -852,8 +995,47 @@ else if (preview === "lose") stageEnd("lost");
 else if (preview === "place") stagePlace(previewParams.get("tower") || "quill");
 else if (preview === "road") stageRoad(Number(previewParams.get("n") || 0));
 else if (preview === "snare") stageSnare();
-else if (preview === "pick") previewRoad(Number(previewParams.get("n") || 0));
-else if (preview === "auto") {
+else if (preview === "laser") {
+  startGame(0);
+  game.gold = 4000;
+  const tile = bestTiles(game, TOWERS.laser.range, 1)[0];
+  const laser = placeTower(game, "laser", tile.c, tile.r);
+  let bestGap = Infinity;
+  let dist = 240;
+  for (let i = 0; i < game.samples.length; i++) {
+    const sample = game.samples[i];
+    const gap = Math.hypot(sample.x - laser.x, sample.y - laser.y);
+    if (gap < bestGap && sample.x > 40 && sample.x < 900) {
+      bestGap = gap;
+      dist = i * 12;
+    }
+  }
+  const wall = spawnEnemy(game, "bulwark", dist, 90);
+  wall.speed = 0;
+  const ahead = spawnEnemy(game, "plate", Math.max(0, dist - 70));
+  ahead.speed = 0;
+  const veil = spawnEnemy(game, "veil", Math.min(game.path.length - 40, dist + 150));
+  veil.speed = 0;
+  game.phase = "combat";
+  game.wave = 12;
+  game.hint = "The beam stays on the Bulwark.";
+  for (let i = 0; i < 30; i++) step(game, 1 / 60);
+  game.paused = true;
+  if (laser) game.selected = laser.id;
+  sync();
+} else if (preview === "pick") previewRoad(Number(previewParams.get("n") || 0));
+else if (preview === "codex") {
+  startGame(0);
+  if (previewParams.get("fresh") !== "1") {
+    ["mote", "plate", "glimmer", "veil", "sliver", "clamp", "bonfire", "inferno"].forEach((type, i) => {
+      spawnEnemy(game, type, 80 + i * 70);
+    });
+  }
+  openCodex();
+  document.documentElement.dataset.codex = els.codex.hidden ? "closed" : "open";
+  document.documentElement.dataset.paused = game.paused ? "yes" : "no";
+  document.documentElement.dataset.seen = seenTypes(game).join(",");
+} else if (preview === "auto") {
   startGame(Number(previewParams.get("n") || 0));
   setAutoplay(true);
   const beats = Number(previewParams.get("beats") || 0);
@@ -893,14 +1075,14 @@ function stageBattle() {
   running = true;
   overlay.hidden = true;
   game.gold = 4000;
-  const kinds = ["quill", "kiln", "prism", "briar", "hive"];
+  const kinds = ["quill", "kiln", "prism", "briar", "hive", "laser"];
   for (const kind of kinds) {
     const tile = bestTiles(game, TOWERS[kind].range, 1)[0];
     if (tile) placeTower(game, kind, tile.c, tile.r);
   }
   const kiln = game.towers.find((t) => t.kind === "kiln");
   if (kiln) upgradeTower(game, kiln.id, "A");
-  const parade = ["mote", "spark", "ember", "flare", "cinder", "plate", "clinker", "brick", "clamp", "bulwark", "glimmer", "geode", "spire", "pillar", "monolith", "barrow", "cairn", "pyre", "bonfire", "inferno", "crag", "coil", "obelisk", "gloam", "hearth", "sliver", "coffer"];
+  const parade = ["mote", "spark", "ember", "flare", "cinder", "plate", "clinker", "brick", "clamp", "bulwark", "glimmer", "veil", "geode", "spire", "pillar", "monolith", "barrow", "cairn", "pyre", "bonfire", "inferno", "crag", "coil", "obelisk", "gloam", "hearth", "sliver", "coffer"];
   parade.forEach((type, i) => spawnEnemy(game, type, 40 + i * 130));
   game.phase = "combat";
   game.wave = 10;

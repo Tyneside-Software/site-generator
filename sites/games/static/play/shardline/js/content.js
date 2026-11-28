@@ -87,43 +87,34 @@ const START_LIVES = 50;
 const SELL_RATE = 1;
 
 const ENEMIES = {
-  mote: { hp: 1, speed: 88, radius: 7, color: "#ffffff", children: [], immune: [], camo: false },
-  spark: { hp: 1, speed: 108, radius: 8, color: "#5ce1ff", children: ["mote"], immune: [], camo: false },
-  ember: { hp: 1, speed: 126, radius: 9, color: "#39ff14", children: ["spark"], immune: [], camo: false },
-  flare: { hp: 1, speed: 148, radius: 10, color: "#ffe14a", children: ["ember"], immune: [], camo: false },
-  cinder: { hp: 1, speed: 172, radius: 11, color: "#ff4d9a", children: ["flare"], immune: [], camo: false },
-  plate: { hp: 1, speed: 70, radius: 13, color: "#d5dee6", children: ["flare", "flare"], immune: ["pierce"], camo: false },
-  bulwark: { hp: 12, speed: 58, radius: 15, color: "#7f8c99", children: ["plate"], immune: ["pierce"], camo: false },
-  // Fired clay. A kiln cannot melt it again. A quill chips it. The sparks inside still burn.
-  clinker: { hp: 1, speed: 46, radius: 14, color: "#6a5344", children: ["spark", "spark"], immune: ["blast"], camo: false },
-  glimmer: { hp: 1, speed: 132, radius: 10, color: "#c084fc", children: ["ember"], immune: [], camo: true },
-  geode: { hp: 12, speed: 48, radius: 16, color: "#ff9f1c", children: ["plate", "plate"], immune: [], camo: false },
-  spire: { hp: 48, speed: 40, radius: 18, color: "#d7c4ff", children: ["plate", "plate"], immune: [], camo: false },
-  monolith: { hp: 162, speed: 34, radius: 26, color: "#b388ff", children: ["geode", "geode"], immune: [], camo: false },
-  cairn: { hp: 280, speed: 22, radius: 34, color: "#d08a45", children: ["spire"], immune: [], camo: false },
-  pyre: { hp: 96, speed: 46, radius: 24, color: "#ff5a1f", children: ["cinder", "cinder", "cinder", "cinder", "cinder", "cinder", "cinder", "cinder"], immune: [], camo: false },
-  pillar: { hp: 100, speed: 36, radius: 18, color: "#9ec4ff", children: ["plate", "plate"], immune: [], camo: false },
-  crag: { hp: 240, speed: 16, radius: 40, color: "#8ea384", children: ["geode", "geode", "geode"], immune: [], camo: false },
-  coil: { hp: 108, speed: 56, radius: 22, color: "#ff6a3d", children: ["cinder", "cinder", "cinder", "cinder", "cinder", "cinder"], immune: [], camo: false },
-  obelisk: { hp: 180, speed: 24, radius: 22, color: "#e4c56a", children: ["pillar", "pillar"], immune: [], camo: false },
-  // A visible lantern. The Glimmers inside are hidden, so the Beacon still has a job after the pop.
-  gloam: { hp: 140, speed: 24, radius: 26, color: "#7ee0d0", children: ["glimmer", "glimmer", "glimmer", "glimmer", "glimmer", "glimmer"], immune: [], camo: false },
-  // A low furnace. Three Spires walk out, one foe for each brood drone.
-  hearth: { hp: 200, speed: 18, radius: 36, color: "#a84832", children: ["spire", "spire", "spire"], immune: [], camo: false },
-  // A racing blade. It sheds one slow Spire, so the chase changes speed when it pops.
-  sliver: { hp: 72, speed: 64, radius: 14, color: "#d7fff6", children: ["spire"], immune: [], camo: false },
-  // A brass chest. The chest itself takes a bolt. The Bulwarks it sheds do not.
-  coffer: { hp: 168, speed: 26, radius: 28, color: "#c4a15a", children: ["bulwark", "bulwark"], immune: [], camo: false },
-  // The step above a Monolith. Slow. Three Monoliths walk out when it pops.
-  barrow: { hp: 360, speed: 12, radius: 44, color: "#5c5478", children: ["monolith", "monolith", "monolith"], immune: [], camo: false },
-  // A big Clinker. Still shrugs off a kiln. A quill chips it, and three Clinkers walk out.
-  brick: { hp: 24, speed: 28, radius: 20, color: "#9a4530", children: ["clinker", "clinker", "clinker"], immune: ["blast"], camo: false },
-  // The barrow of the clay. Slow. Three Bricks, then Clinkers, then Sparks. A kiln melts none of them.
-  clamp: { hp: 160, speed: 14, radius: 40, color: "#3f322c", children: ["brick", "brick", "brick"], immune: ["blast"], camo: false },
-  // A big Pyre. It sheds a rush of Cinders, and those are the fastest bodies on the road.
-  bonfire: { hp: 180, speed: 22, radius: 32, color: "#ff8a2a", children: ["cinder", "cinder", "cinder", "cinder", "cinder", "cinder", "cinder", "cinder", "cinder", "cinder", "cinder", "cinder"], immune: [], camo: false },
-  // The barrow of the fire. Slow. Three Pyres walk out, and each sheds fast Cinders.
-  inferno: { hp: 320, speed: 16, radius: 42, color: "#ff2e1a", children: ["pyre", "pyre", "pyre"], immune: [], camo: false },
+  mote: { hp: 1, speed: 88, radius: 7, color: "#ffffff", children: [], immune: [], camo: false, note: "The smallest body. One pop." },
+  spark: { hp: 1, speed: 108, radius: 8, color: "#5ce1ff", children: ["mote"], immune: [], camo: false, note: "A little faster than a Mote." },
+  ember: { hp: 1, speed: 126, radius: 9, color: "#39ff14", children: ["spark"], immune: [], camo: false, note: "Faster still." },
+  flare: { hp: 1, speed: 148, radius: 10, color: "#ffe14a", children: ["ember"], immune: [], camo: false, note: "Fast. A Plate sheds two of these." },
+  cinder: { hp: 1, speed: 172, radius: 11, color: "#ff4d9a", children: ["flare"], immune: [], camo: false, note: "The fastest body. A Pyre sheds these." },
+  plate: { hp: 1, speed: 70, radius: 13, color: "#d5dee6", children: ["flare", "flare"], immune: ["pierce"], camo: false, note: "A quill shatters on it. A kiln cracks it." },
+  bulwark: { hp: 12, speed: 58, radius: 15, color: "#7f8c99", children: ["plate"], immune: ["pierce"], camo: false, note: "Thicker than Plate. A quill still does nothing. A kiln or a prism cracks it." },
+  clinker: { hp: 1, speed: 46, radius: 14, color: "#6a5344", children: ["spark", "spark"], immune: ["blast"], camo: false, note: "Fired clay. A kiln cannot melt it. A quill chips it." },
+  glimmer: { hp: 1, speed: 132, radius: 10, color: "#c084fc", children: ["ember"], immune: [], camo: true, note: "Hides from a quill and a kiln. A prism can see it. A Beacon shows it to every tower." },
+  veil: { hp: 64, speed: 42, radius: 22, color: "#8b6cff", children: ["glimmer", "glimmer", "glimmer", "glimmer"], immune: [], camo: true, note: "A large Glimmer. It hides, and it is thick. A prism can see it. A Beacon shows it. It sheds Glimmers." },
+  geode: { hp: 12, speed: 48, radius: 16, color: "#ff9f1c", children: ["plate", "plate"], immune: [], camo: false, note: "A quill chews the shell. Plates walk out." },
+  spire: { hp: 48, speed: 40, radius: 18, color: "#d7c4ff", children: ["plate", "plate"], immune: [], camo: false, note: "Thick. A heavy quill chews it." },
+  monolith: { hp: 162, speed: 34, radius: 26, color: "#b388ff", children: ["geode", "geode"], immune: [], camo: false, note: "The shell. A late one is thicker than this base. The drone can stay for what it sheds." },
+  cairn: { hp: 280, speed: 22, radius: 34, color: "#d08a45", children: ["spire"], immune: [], camo: false, note: "Slow. A Spire walks out." },
+  pyre: { hp: 96, speed: 46, radius: 24, color: "#ff5a1f", children: ["cinder", "cinder", "cinder", "cinder", "cinder", "cinder", "cinder", "cinder"], immune: [], camo: false, note: "Pops into a crowd of fast Cinders." },
+  pillar: { hp: 100, speed: 36, radius: 18, color: "#9ec4ff", children: ["plate", "plate"], immune: [], camo: false, note: "A pale column. Plates walk out." },
+  crag: { hp: 240, speed: 16, radius: 40, color: "#8ea384", children: ["geode", "geode", "geode"], immune: [], camo: false, note: "Slow and wide. Three Geodes walk out." },
+  coil: { hp: 108, speed: 56, radius: 22, color: "#ff6a3d", children: ["cinder", "cinder", "cinder", "cinder", "cinder", "cinder"], immune: [], camo: false, note: "Quick. Cinders walk out." },
+  obelisk: { hp: 180, speed: 24, radius: 22, color: "#e4c56a", children: ["pillar", "pillar"], immune: [], camo: false, note: "Two Pillars walk out." },
+  gloam: { hp: 140, speed: 24, radius: 26, color: "#7ee0d0", children: ["glimmer", "glimmer", "glimmer", "glimmer", "glimmer", "glimmer"], immune: [], camo: false, note: "The lantern can be seen. The Glimmers inside cannot, until something reveals them." },
+  hearth: { hp: 200, speed: 18, radius: 36, color: "#a84832", children: ["spire", "spire", "spire"], immune: [], camo: false, note: "Slow. Three Spires walk out." },
+  sliver: { hp: 72, speed: 64, radius: 14, color: "#d7fff6", children: ["spire"], immune: [], camo: false, note: "Fast. A Spire walks out when it pops." },
+  coffer: { hp: 168, speed: 26, radius: 28, color: "#c4a15a", children: ["bulwark", "bulwark"], immune: [], camo: false, note: "The chest takes a quill. The Bulwarks it sheds do not." },
+  barrow: { hp: 360, speed: 12, radius: 44, color: "#5c5478", children: ["monolith", "monolith", "monolith"], immune: [], camo: false, note: "Slow. Three Monoliths walk out. The drone stays for them." },
+  brick: { hp: 24, speed: 28, radius: 20, color: "#9a4530", children: ["clinker", "clinker", "clinker"], immune: ["blast"], camo: false, note: "A big Clinker. A kiln still cannot melt it. A quill chips it." },
+  clamp: { hp: 160, speed: 14, radius: 40, color: "#3f322c", children: ["brick", "brick", "brick"], immune: ["blast"], camo: false, note: "Slow. Three Bricks walk out. A kiln cannot melt any of that clay." },
+  bonfire: { hp: 180, speed: 22, radius: 32, color: "#ff8a2a", children: ["cinder", "cinder", "cinder", "cinder", "cinder", "cinder", "cinder", "cinder", "cinder", "cinder", "cinder", "cinder"], immune: [], camo: false, note: "A rush of Cinders walks out. They are the fastest bodies on the road." },
+  inferno: { hp: 320, speed: 16, radius: 42, color: "#ff2e1a", children: ["pyre", "pyre", "pyre"], immune: [], camo: false, note: "Slow. Three Pyres walk out, and those shed fast Cinders." },
 };
 
 const TOWERS = {
@@ -164,7 +155,7 @@ const TOWERS = {
     hotkey: "2",
     cost: 260,
     role: "Blast a pack. Cracks Plate.",
-    blurb: "Cracks Plate, and shatters on Clinker, Brick, and Clamp. A hot, wide pot deletes a thick clump. A volley lands on the foe and to either side of it. A single thick body is still the quill's work. It cannot see a Glimmer.",
+    blurb: "Cracks Plate, and shatters on Clinker, Brick, and Clamp. A hot pot cracks a pack. The children still walk out. The kiln by the gate throws a little further, so those children stay in reach. A volley lands on the foe and to either side of it. A single thick body is still the quill's work. It cannot see a Glimmer.",
     attack: "bomb",
     range: 124,
     cooldown: 1.05,
@@ -179,16 +170,16 @@ const TOWERS = {
       A: [
         { name: "Wide Mouth", cost: 150, text: "A wider blast.", fx: { splash: 96 } },
         { name: "Scorch", cost: 250, text: "Whatever survives keeps burning.", fx: { burn: 3.2 } },
-        { name: "Kilnbelly", cost: 420, text: "Each pot hits for 2 and spreads further.", fx: { splash: 120, damage: 2 } },
-        { name: "Cinderbath", cost: 680, text: "Damage 3. A wider blast, and the burn lasts longer.", fx: { splash: 142, damage: 3, burn: 5 } },
-        { name: "Magma Mouth", cost: 980, text: "Damage 4. A wider blast, and the burn lasts longer.", fx: { splash: 168, damage: 4, burn: 6.5 } },
+        { name: "Kilnbelly", cost: 420, text: "Each pot hits for 2 and spreads further.", fx: { splash: 108, damage: 2 } },
+        { name: "Cinderbath", cost: 680, text: "Damage 3. A wider blast, and the burn lasts longer.", fx: { splash: 124, damage: 3, burn: 4.2 } },
+        { name: "Magma Mouth", cost: 980, text: "Damage 4. A wider blast, and the burn lasts longer.", fx: { splash: 150, damage: 4, burn: 6 } },
       ],
       B: [
         { name: "Bellows", cost: 140, text: "Throws each pot faster.", fx: { cooldown: 0.82 } },
         { name: "Double Pot", cost: 230, text: "Two pots, one volley.", fx: { bombs: 2 } },
-        { name: "Triple Pot", cost: 400, text: "Three pots, thrown faster.", fx: { bombs: 3, cooldown: 0.64 } },
-        { name: "Drumfire", cost: 640, text: "Four pots, thrown faster.", fx: { bombs: 4, cooldown: 0.5 } },
-        { name: "Volley", cost: 920, text: "Six pots, thrown faster.", fx: { bombs: 6, cooldown: 0.4 } },
+        { name: "Triple Pot", cost: 400, text: "Three pots, thrown faster.", fx: { bombs: 3, cooldown: 0.7 } },
+        { name: "Drumfire", cost: 640, text: "Four pots, thrown faster.", fx: { bombs: 4, cooldown: 0.58 } },
+        { name: "Volley", cost: 920, text: "Six pots, thrown faster.", fx: { bombs: 6, cooldown: 0.5 } },
       ],
     },
   },
@@ -196,8 +187,8 @@ const TOWERS = {
     name: "Prism",
     hotkey: "3",
     cost: 260,
-    role: "Long beam. Sees Glimmer.",
-    blurb: "The only tower that sees a Glimmer. One path is the hard beam: one foe at a time, and the shot that cracks a single Bulwark. The other reaches further, and from Beacon on it shows Glimmers to every tower. Magic cracks Plate, Clinker, and Brick.",
+    role: "Long beam. Sees Glimmer and Veil.",
+    blurb: "The only tower that sees a Glimmer or a Veil. One path is the hard beam: one foe at a time, and the shot that cracks a single Bulwark. The other reaches further, and from Beacon on it shows what hides to every tower. Magic cracks Plate, Clinker, and Brick.",
     attack: "beam",
     range: 150,
     cooldown: 0.78,
@@ -208,8 +199,8 @@ const TOWERS = {
     revealTime: 0.3,
     upgrades: {
       A: [
-        { name: "Bright Beam", cost: 180, text: "Skips a layer. Damage 2.", fx: { damage: 2 } },
-        { name: "Lance", cost: 300, text: "Skips two layers. Damage 3.", fx: { damage: 3 } },
+        { name: "Bright Beam", cost: 180, text: "Damage 2. Still one foe. The layers inside walk out.", fx: { damage: 2 } },
+        { name: "Lance", cost: 300, text: "Damage 3. Still one foe.", fx: { damage: 3 } },
         { name: "Sever", cost: 560, text: "Damage 5, fired faster. Still one foe.", fx: { damage: 5, cooldown: 0.7 } },
         { name: "White Ray", cost: 900, text: "Damage 8, fired faster.", fx: { damage: 8, cooldown: 0.64 } },
         { name: "Lancespire", cost: 1400, text: "Damage 12, fired faster. Still one foe.", fx: { damage: 12, cooldown: 0.58 } },
@@ -298,9 +289,43 @@ const TOWERS = {
       ],
     },
   },
+  // One damage to a normal body, on a slow tick, so it does not outbite a quill
+  // or a prism there. The heavy bite is only for a body that shrugs off pierce,
+  // and the surplus does not spill. Autoplay buys two once the practised set
+  // can hold: this bite, then a longer beam.
+  laser: {
+    name: "Laser",
+    hotkey: "6",
+    cost: 340,
+    role: "Long beam. One Plate at a time.",
+    blurb: "A solid beam. It stays on one foe until that body dies or walks out of range, then it takes the next Plate or Bulwark it can reach. It leaves a softer body when a Plate or a Bulwark comes into range. Those take the heavy bite. Anything else takes 1. It does not splash, and it cannot see a Glimmer or a Veil.",
+    attack: "laser",
+    range: 150,
+    cooldown: 1.05,
+    damage: 1,
+    plate: 3,
+    damageType: "laser",
+    sees: false,
+    upgrades: {
+      A: [
+        { name: "Hard Glass", cost: 160, text: "Damage 5 to Plate and Bulwark. Anything else still takes 1.", fx: { plate: 5 } },
+        { name: "Deep Glass", cost: 280, text: "Damage 8 to a body a quill cannot bite.", fx: { plate: 8 } },
+        { name: "White Bore", cost: 500, text: "Damage 11 to Plate and Bulwark. Still one foe.", fx: { plate: 11 } },
+        { name: "Platebore", cost: 820, text: "Damage 14 to a body a quill cannot bite.", fx: { plate: 14 } },
+        { name: "Heartglass", cost: 1200, text: "Damage 18 to Plate and Bulwark. Anything else still takes 1.", fx: { plate: 18 } },
+      ],
+      B: [
+        { name: "Far Glass", cost: 140, text: "A longer beam.", fx: { range: 168 } },
+        { name: "Long Glass", cost: 240, text: "Further still. Still one foe.", fx: { range: 186 } },
+        { name: "Keen Glass", cost: 420, text: "Further, and the beam ticks a little faster.", fx: { range: 200, cooldown: 0.92 } },
+        { name: "White Reach", cost: 680, text: "Further. Damage 4 to Plate and Bulwark.", fx: { range: 214, plate: 4 } },
+        { name: "Dayglass", cost: 980, text: "The longest beam. It ticks faster. Damage 5 to a body a quill cannot bite.", fx: { range: 228, cooldown: 0.82, plate: 5 } },
+      ],
+    },
+  },
 };
 
-const TOWER_ORDER = ["quill", "kiln", "prism", "briar", "hive"];
+const TOWER_ORDER = ["quill", "kiln", "prism", "briar", "hive", "laser"];
 
 // The first twenty waves are authored. Popping pays 1 gold per hit point, and a
 // cleared wave also pays `pay`. The file before the first Plate, and the file
@@ -364,7 +389,11 @@ function lateBossHp(n) {
 
 function lateBulwarkHp(n) {
   const step = Math.max(0, n - 20);
-  return Math.round(18 + step * 1.5 + step * step * 0.015);
+  // The pack used to die under a carpet of pots. Nine kilns and the lasers
+  // crack the walls, and a swift quill on the gate takes what they shed.
+  // The late walls thicken more slowly so the last one is not still walking
+  // when the children start.
+  return Math.round(18 + step * 1.5 + step * step * 0.008);
 }
 
 function latePay(n) {
@@ -394,8 +423,8 @@ function lateHint(kind, shape) {
   if (shape === "inferno") return "A slow Inferno. It breaks into three Pyres, and those shed fast Cinders.";
   if (kind === "boss" || kind === "parade") return "A thicker shell. A hive follows it. A briar holds it for the quill.";
   if (kind === "glimmers") return "More Glimmers than one beam can chew. A Beacon lets the others see.";
-  if (kind === "bulwark") return "Pierce will not crack a Bulwark. A hotter kiln will.";
-  if (kind === "plates") return "A longer plate file. A hotter blast cracks more of it.";
+  if (kind === "bulwark") return "Pierce will not crack a Bulwark. A laser holds one. A hotter kiln cracks a pack.";
+  if (kind === "plates") return "A longer plate file. A laser holds one. A blast cracks the pack.";
   if (kind === "rush") return "A fast file, then a second beat of it.";
   if (kind === "file") return "A spaced file. A wider burn finishes what the pot missed.";
   if (kind === "mixed") return "Plates, then Glimmers, then a fast file.";
@@ -532,6 +561,8 @@ function generatedWave(n) {
   } else if (kind === "glimmers") {
     pushStream(groups, "glimmer", count(8, 0.22, 48), lateGap(0.5 - step * 0.0004, 0.36), 0);
     pushStream(groups, "cinder", count(6, 0.1, 28), 0.46, hold);
+    // After wave 100, so the beamless road is unchanged. One thick hider, then two.
+    if (n >= 126) pushStream(groups, "veil", n >= 175 ? 2 : 1, 1.1, hold);
   } else if (kind === "boss") {
     const sparkN = count(6, 0.06, 20);
     const leadSparks = Math.max(3, Math.round(sparkN * 0.45));
@@ -578,6 +609,7 @@ function generatedWave(n) {
   let hint = lateHint(kind, shape);
   if (kind === "plates" && step >= 10) hint = "Plates and Clinker. A kiln cracks the plates. A quill chips the Clinker.";
   if (kind === "plates" && n >= 126) hint = "Plates, Clinker, and Brick. A kiln cracks the plates. A quill chips the clay.";
+  if (kind === "glimmers" && n >= 126) hint = "A Veil hides in that file. A prism can see it. It sheds Glimmers.";
   if (n === 200) hint = "The last charted shell. Beyond this, here be dragons.";
   if (n > 200) hint = "Here be dragons.";
   return { pay: latePay(n), hint: hint, groups: groups };
