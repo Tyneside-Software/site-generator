@@ -25,7 +25,7 @@ Each tower has two upgrade paths and five ranks. Buying one path locks the other
 
 Building happens before the round. Pick a tower and a card on the left of the board says what it does. Space sends the wave, and from then until the road is clear there is nothing to click: the towers play it out. Gold from that wave is spent in the next quiet. If the gate breaks, replay returns to the quiet before that wave, with the towers, gold, and lives from the moment it was sent. A tower can stand on any grass cell whose centre is off the road. X cycles speed through 1×, 2×, 3×, 5×, and 10×. 1–6 pick a tower. Esc cancels. Mobs opens a page of every body that has walked this road, with a picture of each. A body you have not met yet stays off that page. The road pauses while that page is open.
 
-Smart autoplay starts off. Off, it buys the next rank on a path already open, and it leaves placing and sending to you. On, it plays the practised road: it places, chooses the path, upgrades, then sends, and it begins at 2×. The button (or A) switches between those. Watch this road turns it on. Pause and the speed button still work.
+Autoplay is off until it is turned on. A second switch chooses the style, and it starts on Standard. While autoplay is on, both styles send the wave. Standard only buys the next rank on a path already open, and placing stays with you. Smart plays the practised road: it places, chooses the path, upgrades, then sends, and it begins at 2×. A toggles autoplay. Watch this road turns autoplay on and sets the switch to Smart. Pause and the speed button still work.
 
 ## What this is modelled on
 

@@ -16,6 +16,7 @@ let game = createGame();
 let audio = createAudio();
 let running = false;
 let autoplay = false;
+let smart = false;
 let autoAt = 0;
 let autoNote = "";
 let announced = "";
@@ -36,6 +37,7 @@ const els = {
   pause: document.getElementById("pause"),
   mute: document.getElementById("mute"),
   auto: document.getElementById("auto"),
+  smart: document.getElementById("smart"),
   hint: document.getElementById("hint"),
   shop: document.getElementById("shop"),
   inspect: document.getElementById("inspect"),
@@ -177,8 +179,12 @@ function gemColor(kind) {
   return "#b8ffb8";
 }
 
+function takingRoad() {
+  return autoplay && smart;
+}
+
 function chooseTower(kind) {
-  if (autoplay || !running || !buildingOpen(game)) return;
+  if (takingRoad() || !running || !buildingOpen(game)) return;
   game.selected = null;
   view.ghost = view.ghost && view.ghost.kind === kind ? null : { kind, c: 0, r: 0, ok: false };
   sync();
@@ -348,19 +354,21 @@ function sync() {
   els.auto.dataset.phase = game.phase;
   els.auto.dataset.towers = String(game.towers.length);
   els.auto.dataset.wave = String(game.wave);
-  els.auto.dataset.mode = autoplay ? "optimal" : "upgrades";
-  if (autoplay) setAutoHtml("<strong>Smart autoplay on</strong><small>" + (autoNote || "Playing the optimal road.") + "</small>");
-  else setAutoHtml("<strong>Smart autoplay</strong><small>" + (autoNote || "Upgrades only. You place and send.") + "</small>");
+  els.smart.setAttribute("aria-pressed", smart ? "true" : "false");
+  if (!autoplay) setAutoHtml("<strong>Autoplay</strong><small>Off.</small>");
+  else if (smart) setAutoHtml("<strong>Autoplay on</strong><small>" + (autoNote || "Playing the optimal road.") + "</small>");
+  else setAutoHtml("<strong>Autoplay on</strong><small>" + (autoNote || "Upgrades, then sends.") + "</small>");
+  setSmartHtml(smart ? "<strong>Smart</strong><small>Optimal road.</small>" : "<strong>Standard</strong><small>Upgrades, then sends.</small>");
   if (watchButton) watchButton.textContent = "Watch " + (game.roadName || "this road");
   if (!buildingOpen(game)) view.ghost = null;
 
   let sendLabel = "Send wave 1";
-  let sendSub = autoplay ? "Smart autoplay will send." : "Build first. Then the round runs itself.";
+  let sendSub = autoplay ? "Autoplay will send." : "Build first. Then the round runs itself.";
   let sendDisabled = !running;
   if (autoplay && (game.phase === "ready" || game.phase === "break")) sendDisabled = true;
   if (game.phase === "break") {
     sendLabel = "Send wave " + (game.wave + 1);
-    sendSub = autoplay ? "Smart autoplay will send." : "Spend the gold, then send.";
+    sendSub = autoplay ? "Autoplay will send." : "Spend the gold, then send.";
   } else if (game.phase === "combat") {
     sendLabel = "Wave " + game.wave + " is walking";
     sendSub = "Watch it through.";
@@ -380,13 +388,13 @@ function sync() {
   for (const button of els.shop.querySelectorAll(".tower")) {
     const kind = button.dataset.kind;
     const spec = TOWERS[kind];
-    button.disabled = autoplay || !running || !buildingOpen(game) || game.gold < spec.cost;
+    button.disabled = takingRoad() || !running || !buildingOpen(game) || game.gold < spec.cost;
     button.setAttribute("aria-pressed", view.ghost && view.ghost.kind === kind ? "true" : "false");
   }
   renderPlaceCard();
   renderRoster();
   const tower = game.selected ? towerById(game, game.selected) : null;
-  const sig = tower ? [tower.id, tower.rankA, tower.rankB, tower.targeting, game.phase, autoplay ? 1 : 0].join(":") : "";
+  const sig = tower ? [tower.id, tower.rankA, tower.rankB, tower.targeting, game.phase, takingRoad() ? 1 : 0].join(":") : "";
   if (sig !== inspectSig) {
     inspectSig = sig;
     renderInspect();
@@ -415,12 +423,29 @@ function setAutoHtml(html) {
   els.auto.innerHTML = html;
 }
 
+let smartHtml = "";
+
+function setSmartHtml(html) {
+  if (smartHtml === html) return;
+  smartHtml = html;
+  els.smart.innerHTML = html;
+}
+
 function setAutoplay(on) {
   autoplay = !!on;
   autoAt = performance.now() + 450;
-  autoNote = on ? "Playing the optimal road." : "";
-  view.ghost = null;
-  if (autoplay && game && game.speed === 1) game.speed = 2;
+  autoNote = "";
+  if (takingRoad()) view.ghost = null;
+  if (takingRoad() && game && game.speed === 1) game.speed = 2;
+  sync();
+}
+
+function setSmart(on) {
+  smart = !!on;
+  autoAt = performance.now() + 450;
+  autoNote = "";
+  if (takingRoad()) view.ghost = null;
+  if (takingRoad() && game && game.speed === 1) game.speed = 2;
   sync();
 }
 
@@ -457,21 +482,22 @@ function noteAutoChange(before) {
 }
 
 function driveAutoplay(now) {
-  if (!running || !overlay.hidden) return;
+  if (!autoplay || !running || !overlay.hidden) return;
   if (game.paused) {
     autoAt = now + 400;
     return;
   }
   if (!buildingOpen(game)) {
-    if (autoplay && game.phase === "combat") autoNote = "Watching the road.";
+    if (game.phase === "combat") autoNote = "Watching the road.";
     return;
   }
   if (now < autoAt) return;
   const before = towerSnap();
   const phase = game.phase;
-  const bought = autoplay ? autoAct(game) : autoUpgrade(game);
-  if (bought && (autoplay || !view.ghost)) noteAutoChange(before);
-  else if (autoplay && game.phase === "combat" && phase !== "combat") autoNote = "Sending the next wave.";
+  const bought = smart ? autoAct(game) : autoUpgrade(game);
+  if (!smart && !bought && buildingOpen(game)) callWave(game);
+  if (bought && (smart || !view.ghost)) noteAutoChange(before);
+  else if (game.phase === "combat" && phase !== "combat") autoNote = "Sending the next wave.";
   autoAt = now + 700;
 }
 
@@ -484,7 +510,7 @@ function updateAfford() {
     const rank = path === "A" ? tower.rankA : tower.rankB;
     const spec = TOWERS[tower.kind].upgrades[path][rank];
     if (!spec) continue;
-    button.disabled = autoplay || !buildingOpen(game) || game.gold < spec.cost;
+    button.disabled = takingRoad() || !buildingOpen(game) || game.gold < spec.cost;
   }
 }
 
@@ -496,36 +522,36 @@ function renderInspect() {
     return;
   }
   const spec = TOWERS[tower.kind];
-  const stats = statsFor(tower);
   const chosen = tower.rankA > 0 ? "A" : tower.rankB > 0 ? "B" : "";
   const open = buildingOpen(game);
   els.inspect.hidden = false;
-  const hands = open && !autoplay;
+  const hands = open && !takingRoad();
+  const status = takingRoad() ? "Autoplay is running this tower." : open ? "" : "Locked while the road walks.";
   const aims = ["first", "strong", "last", "close"].map((mode) =>
     '<button type="button" class="aim" data-aim="' + mode + '" aria-pressed="' + (tower.targeting === mode ? "true" : "false") + '"' + (hands ? "" : " disabled") + ">" + pretty(mode) + "</button>"
   ).join("");
   els.inspect.innerHTML =
     "<h2>" + spec.name + "</h2>" +
     '<p class="blurb">' + spec.blurb + "</p>" +
-    '<p class="keys">' + (autoplay ? "Smart autoplay is running this tower. " : open ? "" : "Locked while the road walks. ") + describeStats(stats) + "</p>" +
+    (status ? '<p class="keys">' + status + "</p>" : "") +
     '<div class="aims">' + aims + "</div>" +
     '<div class="paths">' + pathButton(tower, "A", chosen) + pathButton(tower, "B", chosen) + "</div>" +
     '<button type="button" class="sell" id="sell"' + (hands ? "" : " disabled") + ">Sell · " + Math.floor(tower.invested * SELL_RATE) + "</button>";
   els.inspect.querySelector("#sell").addEventListener("click", () => {
-    if (autoplay) return;
+    if (takingRoad()) return;
     sellTower(game, tower.id);
     sync();
   });
   for (const button of els.inspect.querySelectorAll(".aim")) {
     button.addEventListener("click", () => {
-      if (autoplay) return;
+      if (takingRoad()) return;
       setTargeting(game, tower.id, button.dataset.aim);
       sync();
     });
   }
   for (const button of els.inspect.querySelectorAll(".path-btn")) {
     button.addEventListener("click", () => {
-      if (autoplay) return;
+      if (takingRoad()) return;
       upgradeTower(game, tower.id, button.dataset.path);
       sync();
     });
@@ -542,7 +568,7 @@ function pathButton(tower, path, chosen) {
   if (!spec) {
     return '<button type="button" class="path-btn" data-locked="1" disabled><span><b>Path ' + path + "</b><small>Mastered</small></span></button>";
   }
-  const afford = game.gold >= spec.cost && !autoplay;
+  const afford = game.gold >= spec.cost && !takingRoad();
   return '<button type="button" class="path-btn" data-path="' + path + '"' + (afford ? "" : " disabled") + ">" +
     "<span><b>" + spec.name + "</b><small>" + spec.text + "</small></span>" +
     '<span class="price">' + spec.cost + "</span></button>";
@@ -587,38 +613,6 @@ function towerFacts(spec) {
   if (spec.attack === "drone") bits.push("will not lock Plate");
   else if (spec.damageType === "pierce") bits.push("shatters on Plate, chips Clinker and Brick");
   else if (spec.damageType === "blast") bits.push("cracks Plate, shatters on Clinker, Brick, and Clamp");
-  return bits.join(" · ");
-}
-
-function describeStats(stats) {
-  const bits = ["range " + Math.round(stats.range)];
-  if (stats.attack === "aura") {
-    bits.push("pricks every " + seconds(stats.aura) + "s");
-    bits.push("moves at " + Math.round(stats.slow * 100) + "% speed");
-    bits.push(stats.damage + " " + stats.damageType + " prick");
-  } else if (stats.attack === "drone") {
-    bits.push("bites every " + seconds(stats.cooldown) + "s");
-    bits.push(stats.damage + " " + stats.damageType);
-  } else {
-    bits.push("every " + seconds(stats.cooldown) + "s");
-    bits.push(stats.damage + " " + stats.damageType);
-  }
-  if (stats.pierce > 1) bits.push("pierce " + stats.pierce);
-  if (stats.splash) bits.push("splash " + Math.round(stats.splash));
-  if (stats.bombs > 1) bits.push(stats.bombs + " pots");
-  if (stats.burn) bits.push("burns for " + seconds(stats.burn) + "s");
-  if (stats.sees) bits.push("sees Glimmer and Veil");
-  else if (stats.attack !== "beam") bits.push("blind to Glimmer and Veil");
-  if (stats.reveal) bits.push("reveals Glimmer and Veil");
-  if (stats.plate > stats.damage) bits.push(stats.plate + " vs Plate and Bulwark");
-  if (stats.attack === "laser") bits.push("holds one foe");
-  if (stats.root) bits.push("pins the strongest for " + seconds(stats.root) + "s");
-  if (stats.slowDur > 0.5) bits.push("slow lingers " + seconds(stats.slowDur) + "s");
-  if (stats.drones) bits.push(stats.drones + (stats.drones === 1 ? " drone" : " drones"));
-  if (stats.bolts > 1) bits.push(stats.bolts + " bolts");
-  if (stats.thick > stats.damage) {
-    bits.push(stats.thickAt > stats.thick ? stats.thick + " vs a body of " + stats.thickAt + "+" : stats.thick + " vs a thick body");
-  }
   return bits.join(" · ");
 }
 
@@ -814,7 +808,7 @@ function onPointer(event) {
 function onClick(event) {
   if (!running || game.phase === "won" || game.phase === "lost") return;
   const point = worldPoint(event);
-  if (!buildingOpen(game) || autoplay) {
+  if (!buildingOpen(game) || takingRoad()) {
     const tower = towerAt(point);
     game.selected = tower ? tower.id : null;
     view.ghost = null;
@@ -844,6 +838,7 @@ function onKey(event) {
     if (!running) {
       endShown = false;
       startGame(game.road || 0);
+      setSmart(true);
       setAutoplay(true);
       return;
     }
@@ -924,9 +919,11 @@ els.auto.addEventListener("click", () => {
   }
   setAutoplay(!autoplay);
 });
+els.smart.addEventListener("click", () => setSmart(!smart));
 watchButton.addEventListener("click", () => {
   endShown = false;
   startGame(game.road || 0);
+  setSmart(true);
   setAutoplay(true);
 });
 els.speed.addEventListener("click", () => {
@@ -1042,12 +1039,14 @@ else if (preview === "codex") {
   const tower = placeTower(game, "quill", tile.c, tile.r);
   upgradeTower(game, tower.id, "A");
   game.gold = 5000;
+  setAutoplay(true);
   let beatNow = performance.now();
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 5; i++) {
     beatNow += 800;
     driveAutoplay(beatNow);
   }
-  document.documentElement.dataset.mode = autoplay ? "optimal" : "upgrades";
+  document.documentElement.dataset.mode = smart ? "optimal" : "upgrades";
+  document.documentElement.dataset.auto = autoplay ? "on" : "off";
   document.documentElement.dataset.rank = String(tower.rankA);
   document.documentElement.dataset.towers = String(game.towers.length);
   document.documentElement.dataset.phase = game.phase;
@@ -1056,6 +1055,7 @@ else if (preview === "codex") {
   document.documentElement.dataset.shop = shopButton && shopButton.disabled ? "locked" : "open";
 } else if (preview === "auto") {
   startGame(Number(previewParams.get("n") || 0));
+  setSmart(true);
   setAutoplay(true);
   const beats = Number(previewParams.get("beats") || 0);
   let beatNow = performance.now();
