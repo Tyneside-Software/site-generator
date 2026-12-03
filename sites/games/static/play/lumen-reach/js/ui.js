@@ -65,7 +65,7 @@
   };
   function frame(t) {
     if (UI.g && !$('game').classList.contains('hidden') && (UI.dirty || UI.targets.length || Object.keys(UI.g.spire).length)) {
-      Rn.draw(UI.g, { me: UI.me, sel: UI.sel, reach: UI.reach, targets: UI.targets, hover: UI.hover, path: UI.path, pathFar: UI.pathFar, time: t, recent: UI.g.recent, sites: UI.sites });
+      Rn.draw(UI.g, { me: UI.me, sel: UI.sel, reach: UI.reach, targets: UI.targets, hover: UI.hover, path: UI.path || selRoute(), pathFar: UI.path ? UI.pathFar : true, time: t, recent: UI.g.recent, sites: UI.sites });
       UI.dirty = false;
     }
     requestAnimationFrame(frame);
@@ -99,6 +99,11 @@
     var nb = $('btnNext');
     nb.textContent = n.label; nb.disabled = UI.busy || g.cur !== UI.me || !!g.over;
     $('btnEnd').disabled = nb.disabled;
+  }
+  // the selected unit's standing multi-turn route, drawn when nothing is being hovered
+  function selRoute() {
+    var u = UI.sel && UI.sel.unit;
+    return u && u.path && u.path.length ? [u.tile].concat(u.path) : null;
   }
   function pendingUnits() {
     var g = UI.g;

@@ -578,7 +578,9 @@
     d.hp -= dealt; a.hp -= taken;
     if (d.hp <= 0) {
       killUnit(g, d, a.owner); res.killed = true;
-      if (!pv.ranged && a.hp > 0 && !LR.cityAt(g, tile)) stepInto(g, a, tile);
+      // a garrison that wins holds its city instead of following through
+      var home = LR.cityAt(g, a.tile);
+      if (!pv.ranged && a.hp > 0 && !LR.cityAt(g, tile) && !(home && home.owner === a.owner)) stepInto(g, a, tile);
     }
     if (a.hp <= 0) { killUnit(g, a, dOwner); res.died = true; }
     else if (!res.killed && g.players[dOwner].human) LR.log(g, dOwner, 'Your ' + U[d.type].name + ' was attacked by ' + ap.name + ' (−' + dealt + ' HP).', 'bad', tile);
@@ -692,7 +694,9 @@
     var vis = LR.vis(g, p.id), grid = LR.grid(g);
     g.units.forEach(function (u) {
       if (u.owner !== p.id || !u.sleep) return;
-      var near = grid.within(u.tile, 2).some(function (j) { var e = LR.unitAt(g, j); return e && e.owner !== p.id && vis[j] && LR.isMil(e); });
+      // garrisons only wake for an adjacent enemy; field units for one within 2
+      var hc = LR.cityAt(g, u.tile), rad = hc && hc.owner === p.id ? 1 : 2;
+      var near = grid.within(u.tile, rad).some(function (j) { var e = LR.unitAt(g, j); return e && e.owner !== p.id && vis[j] && LR.isMil(e); });
       if (near) u.sleep = false;
     });
     // continue multi-turn moves
