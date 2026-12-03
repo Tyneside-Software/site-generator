@@ -414,7 +414,6 @@ const UI = {
     });
     $('#memorial').innerHTML = c.memorial.length ? c.memorial.map(s =>
       `<div class="dim">${esc(soldierName(s))} — ${s.kills} kills, fell during ${esc(s.diedOn || 'unknown')}</div>`).join('') : '<div class="dim">No one has fallen. Yet.</div>';
-    $('#history').innerHTML = c.history.map(h => `<div class="dim">${esc(h)}</div>`).join('') || '<div class="dim">No operations yet.</div>';
     $('#btnHire').textContent = `Hire Rifleman recruit (${HIRE_COST} cr)`;
     $('#btnHire').disabled = c.credits < HIRE_COST;
     $('#btnHire').onclick = () => { hireSoldier(); UI.showBase(); };
