@@ -229,9 +229,9 @@ function newMission(theme = 'standard', level = null, objSpec = null) {
   let podPlan;
   if (level) podPlan = level.pods;
   else {
-    // Procedural missions follow Chapter 4 (diff >= 20): start at its difficulty and creep up slowly.
-    const extra = Math.max(0, diff - 20);
-    let count = Math.min(7 + Math.floor(extra / 2), 11) + (theme === 'assault' ? 1 : 0);
+    // Procedural missions follow Chapter 6 (diff >= 30): start at its difficulty and creep up slowly.
+    const extra = Math.max(0, diff - LEVELS.length);
+    let count = Math.min(8 + Math.floor(extra / 2), 12) + (theme === 'assault' ? 1 : 0);
     if (objSpec && objSpec.type === 'defend') count = 2 + Math.floor(extra / 4); // the waves bring the rest
     const pool = ['grunt', 'grunt', 'grunt'];
     if (diff >= 1) pool.push('skitter', 'skitter');
@@ -240,6 +240,7 @@ function newMission(theme = 'standard', level = null, objSpec = null) {
     if (diff >= 8) pool.push('spitter');
     if (diff >= 10) pool.push('bulwark');
     if (diff >= 15) pool.push('mortar');
+    if (diff >= 20) pool.push('juggernaut');
     podPlan = [];
     let left = count, forceHulk = theme === 'assault';
     while (left > 0) {
@@ -249,14 +250,15 @@ function newMission(theme = 'standard', level = null, objSpec = null) {
       podPlan.push(Array.from({ length: size }, () => {
         let type = U.pick(pool);
         if (forceHulk) { type = 'hulk'; forceHulk = false; }
-        if ((type === 'hulk' || type === 'mortar') && hulkUsed) type = 'grunt';
-        if (type === 'hulk' || type === 'mortar') hulkUsed = true;
+        const big = t => t === 'hulk' || t === 'mortar' || t === 'juggernaut';
+        if (big(type) && hulkUsed) type = 'grunt';
+        if (big(type)) hulkUsed = true;
         return type;
       }));
     }
   }
-  const extraD = Math.max(0, diff - 20);
-  const hpBonus = level ? (level.hp || 0) : 2 + Math.floor(extraD / 4), aimBonus = level ? level.aim : Math.min(16 + extraD, 26);
+  const extraD = Math.max(0, diff - LEVELS.length);
+  const hpBonus = level ? (level.hp || 0) : 3 + Math.floor(extraD / 4), aimBonus = level ? level.aim : Math.min(22 + extraD, 30);
   const night = level ? !!level.night : Math.random() < 0.25;
   const minX = theme === 'open' ? 15 : 11;
   // Close Quarters: enemies hole up inside buildings.
@@ -1024,7 +1026,7 @@ function objectiveStatus() {
     }
     case 'boss': {
       const b = unitById(o.bossId);
-      return { text: b ? `Kill the Overseer (HP ${b.hp}/${b.maxHp}). ${o.called ? 'Reinforcements called.' : ''}` : 'Kill the Overseer.' };
+      return { text: b ? `Kill the ${b.name} (HP ${b.hp}/${b.maxHp}${b.armor ? `, Armour ${b.armor}` : ''}). ${o.called ? 'Reinforcements called.' : ''}` : 'Kill the enemy commander.' };
     }
     default: return { text: `Eliminate all hostiles. ${left} remaining.` };
   }

@@ -39,6 +39,10 @@ const ENEMIES = {
   mortar:  { name: 'Mortar',  letter: 'M', hp: 5, aim: 50, mobility: 4, dmg: [2, 3], ammo: 2, weapon: 'carbine', color: '#c9874f', ideal: [9, 14], aggro: 0.6, mortar: true },
   hierarch:{ name: 'Hierarch', letter: 'X', hp: 22, aim: 75, mobility: 5, dmg: [4, 7], ammo: 4, weapon: 'rifle', color: '#ff5fa2', ideal: [5, 9], aggro: 1, boss: true, armor: 1,
              calls: ['bulwark', 'grunt', 'skitter'] },
+  // Chapters 5–6
+  juggernaut:{ name: 'Juggernaut', letter: 'J', hp: 10, aim: 58, mobility: 4, dmg: [4, 6], ammo: 3, weapon: 'rifle', color: '#9fb4ff', ideal: [3, 7], aggro: 1.2, armor: 2 },
+  sovereign: { name: 'Sovereign', letter: 'V', hp: 28, aim: 78, mobility: 5, dmg: [5, 7], ammo: 4, weapon: 'rifle', color: '#ff3b3b', ideal: [5, 9], aggro: 1, boss: true, armor: 2,
+             calls: ['juggernaut', 'bulwark', 'skitter'] },
 };
 const ENEMY_INFO = {
   grunt: 'Standard trooper with a rifle. Takes cover and trades fire at mid range. Dangerous in numbers, manageable alone.',
@@ -50,6 +54,8 @@ const ENEMY_INFO = {
   bulwark: 'Armoured shock trooper. Armour 1: every bullet does 1 less damage (minimum 1). Explosions shred the armour for good.',
   mortar: 'Artillery. Marks a 3×3 area near any soldier its allies can see; the shell lands at the start of the next enemy turn. Move out of the red zone, or kill the Mortar to cancel the strike.',
   hierarch: 'Supreme commander. Armoured, very tough and deadly accurate. Calls in a Bulwark squad when wounded to half health.',
+  juggernaut: 'Walking tank. Armour 2: every bullet does 2 less damage (minimum 1). Slow, but hits hard. Explosions shred the armour; until then, crits and big hits are your friends.',
+  sovereign: 'The mind behind the invasion. Armour 2, huge health, deadly aim. Calls in a Juggernaut squad when wounded to half health.',
 };
 const ACID = { range: 7, radius: 1.5, dmg: 2, cooldown: 2 };
 const MORTAR = { range: 14, dmg: 4, cooldown: 3 }; // 3×3 area, lands next enemy turn
@@ -340,6 +346,85 @@ const LEVELS = [
     tip: 'Tip: shred its armour with explosives first. Every point of damage matters.',
     pods: [['hierarch', 'bulwark', 'spitter'], ['mortar', 'warden'], ['hulk', 'grunt'], ['bulwark', 'skitter']],
   },
+  // ---------- Chapter 5: Remnants. Juggernauts ----------
+  {
+    title: 'Aftershock', theme: 'standard', reward: 650, aim: 17, hp: 2,
+    brief: 'The Hierarch is dead, but its army has not surrendered. A remnant column is led by a Juggernaut: '
+      + 'Armour 2, so every bullet does 2 less damage. Find a way to crack it.',
+    tip: 'Tip: one grenade strips a Juggernaut\'s armour for good. Snipers and crits still hurt it badly.',
+    pods: [['juggernaut', 'grunt'], ['grunt', 'warden'], ['skitter', 'grunt'], ['spitter']],
+  },
+  {
+    title: 'Cold Trail', theme: 'urban', reward: 670, aim: 17, hp: 2, night: true, obj: { type: 'rescue' },
+    brief: 'An intelligence officer went to ground in the old quarter when the remnants swept through. '
+      + 'Find them in the dark and bring them home.',
+    tip: 'Tip: move in pairs at night. Anything can be around the next corner.',
+    pods: [['bulwark', 'grunt'], ['skitter', 'skitter'], ['spitter', 'grunt'], ['warden', 'grunt']],
+  },
+  {
+    title: 'Ironclad', theme: 'open', reward: 690, aim: 18, hp: 2,
+    obj: { type: 'disarm', count: 4, turns: 15 },
+    brief: 'Remnant engineers have mined the dam. Four charges, fifteen turns, and a Juggernaut guarding the open ground.',
+    tip: 'Tip: you don\'t have to kill the Juggernaut. Keep it busy and get your fastest soldiers onto the charges.',
+    pods: [['juggernaut', 'mortar'], ['warden', 'grunt'], ['skitter', 'grunt'], ['spitter', 'skitter']],
+  },
+  {
+    title: 'Siege Lines', theme: 'fortified', reward: 710, aim: 18, hp: 2, obj: { type: 'retrieve' },
+    brief: 'The remnants\' supply codes are held inside their fortified lines. Break in, take the code box, and get it back to evac.',
+    tip: 'Tip: dug-in enemies won\'t chase the carrier far. Blow a hole, grab it and run.',
+    pods: [['bulwark', 'mortar'], ['juggernaut', 'grunt'], ['warden', 'spitter'], ['grunt', 'skitter']],
+  },
+  {
+    title: 'Breaking Point', theme: 'assault', reward: 760, aim: 19, hp: 2, chapterEnd: 5,
+    obj: { type: 'defend', turns: 10, waves: [
+      { turn: 2, pod: ['grunt', 'skitter', 'spitter'] },
+      { turn: 4, pod: ['juggernaut', 'warden'] },
+      { turn: 6, pod: ['bulwark', 'mortar', 'grunt'] },
+      { turn: 8, pod: ['hulk', 'skitter', 'skitter'] },
+    ] },
+    brief: 'The remnants throw everything they have left at the forward base. Hold for ten turns. This ends Chapter 5.',
+    tip: 'Tip: save a grenade for the Juggernaut wave on turn 4.',
+    pods: [['grunt', 'grunt']],
+  },
+  // ---------- Chapter 6: The Source. The Sovereign ----------
+  {
+    title: 'Into the Dark', theme: 'urban', reward: 800, aim: 20, hp: 3, night: true,
+    brief: 'Captured codes point to a hidden command city. Your squad goes in at night to clear the outer district.',
+    tip: 'Tip: Breachers and overwatch control the dark. Don\'t walk into the open without a spotter.',
+    pods: [['juggernaut', 'skitter'], ['bulwark', 'grunt'], ['spitter', 'warden'], ['grunt', 'skitter', 'grunt']],
+  },
+  {
+    title: 'The Long Road', theme: 'open', reward: 820, aim: 20, hp: 3, obj: { type: 'rescue' },
+    brief: 'A deep-cover agent has the route to the enemy\'s source. They are pinned on the far side of the plain. Get them out.',
+    tip: 'Tip: the agent cannot fight. Plan the route back before you reach them.',
+    pods: [['mortar', 'warden'], ['juggernaut', 'grunt'], ['skitter', 'skitter'], ['spitter', 'grunt']],
+  },
+  {
+    title: 'Firestorm', theme: 'standard', reward: 840, aim: 21, hp: 3,
+    obj: { type: 'disarm', count: 4, turns: 14 },
+    brief: 'The enemy will burn the valley rather than lose it. Four incendiary charges, fourteen turns, and two Mortars watching.',
+    tip: 'Tip: mortar zones land next enemy turn. Disarm, then step out of the red.',
+    pods: [['mortar', 'grunt'], ['mortar', 'bulwark'], ['juggernaut', 'skitter'], ['warden', 'grunt']],
+  },
+  {
+    title: 'Hive Gate', theme: 'assault', reward: 880, aim: 21, hp: 3,
+    obj: { type: 'defend', turns: 10, waves: [
+      { turn: 2, pod: ['bulwark', 'skitter', 'grunt'] },
+      { turn: 4, pod: ['juggernaut', 'spitter'] },
+      { turn: 6, pod: ['hulk', 'mortar', 'skitter'] },
+      { turn: 8, pod: ['juggernaut', 'warden', 'grunt'] },
+    ] },
+    brief: 'Engineers are breaching the gate to the Sovereign\'s citadel. Hold them off for ten turns.',
+    tip: 'Tip: two Juggernaut waves. Spread your grenades between them.',
+    pods: [['grunt', 'skitter']],
+  },
+  {
+    title: 'The Sovereign', theme: 'fortified', reward: 1200, aim: 22, hp: 3, obj: { type: 'boss' }, chapterEnd: 6,
+    brief: 'The Sovereign, the mind behind the whole invasion, waits in its citadel. Armour 2, enormous health, '
+      + 'and Juggernauts on call. Kill it and end this for good.',
+    tip: 'Tip: grenades first, then everything you have. When it calls for help, the Juggernauts arrive next to it.',
+    pods: [['sovereign', 'bulwark', 'spitter'], ['juggernaut', 'warden'], ['mortar', 'grunt'], ['hulk', 'skitter']],
+  },
 ];
 
 const OBJECTIVES = {
@@ -348,7 +433,7 @@ const OBJECTIVES = {
   defend: 'Survive until the end of the final turn.',
   rescue: 'Reach the scout and escort them to the evac zone.',
   disarm: 'Disarm every charge before time runs out.',
-  boss: 'Kill the Overseer.',
+  boss: 'Kill the enemy commander.',
 };
 const EVAC_COLS = 2; // x < EVAC_COLS is the evac zone (the deployment edge)
 const GRENADE_RANGE = 8, GRENADE_RADIUS = 1.5, GRENADE_DMG = [2, 4];

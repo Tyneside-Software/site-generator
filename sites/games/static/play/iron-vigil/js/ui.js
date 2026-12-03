@@ -283,7 +283,11 @@ const UI = {
           Chapter 3 brings armoured Bulwarks (explosives shred their armour) and night operations where everyone's sight is cut.</div>` : ''}
         ${over.chapterDone === 3 ? `<div class="unlock"><b>Chapter 3 complete!</b> The battle plans reveal the enemy's high command.
           Chapter 4: Mortars that shell anything their troops can see, and the Hierarch itself.</div>` : ''}
-        ${over.chapterDone === 4 ? `<div class="unlock"><b>The Hierarch is dead. The war is won!</b> Your campaign continues with
+        ${over.chapterDone === 4 ? `<div class="unlock"><b>The Hierarch is dead!</b> But its army fights on.
+          Chapter 5: the Remnants, led by Juggernauts with Armour 2.</div>` : ''}
+        ${over.chapterDone === 5 ? `<div class="unlock"><b>Chapter 5 complete!</b> The remnants are broken, and their codes lead to the source.
+          Chapter 6: strike the hidden citadel and kill the Sovereign.</div>` : ''}
+        ${over.chapterDone === 6 ? `<div class="unlock"><b>The Sovereign is dead. The war is won!</b> Your campaign continues with
           randomly generated operations that keep getting harder. How long can your veterans last?</div>` : ''}
         ${!over.victory && !over.aborted ? '<p class="dim">The mission can be retried. Command sends free Rifleman recruits whenever you have fewer than 4 healthy soldiers.</p>' : ''}
         ${over.aborted ? '<p class="dim">You can retry this mission.</p>' : ''}
