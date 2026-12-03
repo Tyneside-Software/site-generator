@@ -1,5 +1,5 @@
-// Deep Static — keyboard play. Arrow keys move a focus ring over anything clickable (spatially), Enter/Space
-// clicks it, and each screen has number-key and letter shortcuts. The ring only shows once a key is pressed;
+// Deep Static — keyboard play. Arrow keys move a focus ring (in combat: through your hand, or the targets once a
+// card is picked; elsewhere: spatially over anything clickable), Enter/Space clicks it, and each screen has number-key and letter shortcuts. The ring only shows once a key is pressed;
 // moving the mouse hides it again. Focus is remembered by an element's identity, so it survives re-renders.
 const Keys = {
   on: false, cur: null, ret: null, lastFoe: null, lastRect: null, scopeKey: '',
@@ -15,7 +15,8 @@ const Keys = {
     let els = roots.flatMap(r => [...r.querySelectorAll(Keys.SEL)]).filter(el =>
       !el.disabled && el.getClientRects().length && !el.closest('.hidden, .sold, .locked, .taken') &&
       !el.matches('.foe.dead, .choice.no') && !(el.matches('.modchip') && el.closest('#screen')));
-    if (Keys.targeting()) els = els.filter(el => el.matches('.foe.targetable'));
+    // In combat the arrows only ever cycle your hand, or the targets once a card is picked.
+    if (Keys.screen() === 'combat') els = els.filter(el => el.matches(Keys.targeting() ? '.foe.targetable' : '#screen [data-hand]'));
     return els;
   },
   id(el) {
@@ -55,11 +56,10 @@ const Keys = {
 
   paint() {
     $$('.kfocus').forEach(e => e.classList.remove('kfocus'));
-    const tip = $('#tip');
     if (!Keys.on) return;
     if (Keys.screen() !== Keys.scopeKey) { Keys.scopeKey = Keys.screen(); Keys.cur = null; }
     const items = Keys.items(), el = Keys.resolve(items);
-    if (!el) { tip.classList.add('hidden'); return; }
+    if (!el) return;
     Keys.cur = Keys.id(el); Keys.lastRect = el.getBoundingClientRect();
     el.classList.add('kfocus');
     // Aim cards at the focused foe so the damage preview matches.
@@ -68,39 +68,13 @@ const Keys = {
       if (UI.hoverFoe !== el.dataset.uid) { UI.hoverFoe = el.dataset.uid; UI.renderCombat(); Keys.label(); return Keys.paint(); }
     }
     el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    const text = Keys.tipFor(el);
-    if (!text) { tip.classList.add('hidden'); return; }
-    tip.textContent = text; tip.classList.remove('hidden');
-    const r = el.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight;
-    if (el.matches('.foe')) {
-      // Beside the whole enemy row, so it covers neither another enemy nor Overclock / End turn below.
-      const foes = $$('#screen .foe').map(f => f.getBoundingClientRect()).filter(q => q.width);
-      const L = Math.min(...foes.map(q => q.left)), R = Math.max(...foes.map(q => q.right)), T = Math.min(...foes.map(q => q.top));
-      const w = tip.offsetWidth;
-      if (R + 12 + w < W) tip.style.left = (R + 12) + 'px';
-      else if (L - 12 - w > 0) tip.style.left = (L - 12 - w) + 'px';
-      else { tip.style.left = Math.max(8, Math.min(r.left, W - w - 8)) + 'px'; tip.style.top = (r.bottom + 8) + 'px'; return; }
-      // Keep it above the player zone (piles, Overclock) where there's room, but below the HUD.
-      const pz = $('#screen .pzone'), hud = $('#hud');
-      const floor = pz ? pz.getBoundingClientRect().top - 6 : H - 8, ceil = hud && hud.getClientRects().length ? hud.getBoundingClientRect().bottom + 4 : 8;
-      tip.style.top = Math.max(ceil, Math.min(T, floor - tip.offsetHeight)) + 'px';
-      return;
-    }
-    const x = Math.max(8, Math.min(r.left, W - tip.offsetWidth - 8));
-    const below = r.bottom + 8 + tip.offsetHeight < H;
-    tip.style.left = x + 'px'; tip.style.top = (below ? r.bottom + 8 : Math.max(8, r.top - tip.offsetHeight - 8)) + 'px';
-  },
-  // Foes and the player panel gather every tooltip inside them, since you can't hover the small chips.
-  tipFor(el) {
-    if (el.matches('.foe')) return el.dataset.tip || '';
-    if (el.matches('#pstat')) return [el.dataset.tip, ...[...el.querySelectorAll('[data-tip]')].map(e => e.dataset.tip)].filter(Boolean).join('\n');
-    return el.dataset.tip || '';
   },
 
   move(dir) {
     const items = Keys.items(); if (!items.length) return;
     const cur = Keys.resolve(items);
     if (!cur || Keys.cur !== Keys.id(cur)) return Keys.focus(cur);
+    if (Keys.screen() === 'combat') dir = dir === 'left' || dir === 'up' || dir === 'prev' ? 'prev' : 'next';
     if (dir === 'next' || dir === 'prev') {
       const i = items.indexOf(cur), n = items.length;
       return Keys.focus(items[(i + (dir === 'next' ? 1 : n - 1)) % n]);
@@ -259,7 +233,7 @@ for (const f of ['ask', 'menu']) { const o = UI[f]; UI[f] = function () { const 
 
 document.addEventListener('keydown', ev => { Keys.onKey(ev); if (Keys.on) setTimeout(Keys.paint, 0); });
 // Using the mouse hides the ring (a re-render under a still mouse fires no mousemove, so this only reacts to real moves).
-document.addEventListener('mousemove', ev => { if (Keys.on && (Math.abs(ev.movementX) + Math.abs(ev.movementY) > 2)) { Keys.on = false; Keys.paint(); $('#tip').classList.add('hidden'); } });
+document.addEventListener('mousemove', ev => { if (Keys.on && (Math.abs(ev.movementX) + Math.abs(ev.movementY) > 2)) { Keys.on = false; Keys.paint(); } });
 {
   const _r = UI.render;
   UI.render = function () { const out = _r.apply(this, arguments); Keys.label(); Keys.paint(); return out; };

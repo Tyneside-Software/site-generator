@@ -161,7 +161,8 @@ const UI = {
     const cost = o.combat ? cardCost(run, inst) : base;
     let text = d.text(inst.up, UI.fmt(inst, o.target));
     const kws = new Set();
-    text = text.replace(/\b(Link|Hot|Purge|Cache|Install|Prism|Unplayable)\b/g, (w) => { kws.add(w); return `<b class="kw ${w === 'Hot' ? 'hot' : ''}">${w}</b>`; });
+    const linkNow = o.combat && run.combat && wouldLink(run, inst);   // "Link" only lights up when this card would Link now.
+    text = text.replace(/\b(Link|Hot|Purge|Cache|Install|Prism|Unplayable)\b/g, (w) => { kws.add(w); return `<b class="kw ${w === 'Hot' ? 'hot' : ''} ${w === 'Link' ? (linkNow ? 'link on' : 'link') : ''}">${w}</b>`; });
     for (const st of ['Exposed', 'Glitched', 'Corrode', 'Boost', 'Jam', 'Firewall', 'Heat', 'Cycle']) if (text.includes(st)) kws.add(st);
     const tip = [o.tip, ...[...kws].map(k => KEYWORDS[k]).filter(Boolean)].filter(Boolean).join('\n');
     const scr = inst.color && inst.color !== d.c ? ' (scrambled)' : '';
@@ -518,7 +519,7 @@ const UI = {
       <p><b class="y">Heat</b>: Overclock [O] for +1 Cycle and +3 Heat. Cards with <b>Hot</b> get a bonus at 5+ Heat.
         Heat cools by 2 each turn. Hit 10 and you <b class="bad">Meltdown</b>: lose 8 Integrity and gain a Burnout.</p>
       <p>Status: <b class="m">Exposed</b> takes +50% attack damage · <b class="c">Glitched</b> deals −25% · <b class="g">Corrode</b> loses that much each turn, then fades · <b class="y">Boost</b> +1 damage per hit.</p>
-      <p><b class="c">Keyboard</b>: arrows (or Tab) move, Enter or Space selects, Esc backs out. Combat: 1–9 play a card, then 1–5 or arrows pick a target · E end turn · O overclock · Z/X/V scripts · A draw pile · S discard · D deck · M menu. Elsewhere, 1–9 pick a choice and C continues.</p>
+      <p><b class="c">Keyboard</b>: arrows (or Tab) move, Enter or Space selects, Esc backs out. Combat: arrows cycle your hand, 1–9 play a card, then 1–5 or arrows pick a target · E end turn · O overclock · Z/X/V scripts · A draw pile · S discard · D deck · M menu. Elsewhere, 1–9 pick a choice and C continues.</p>
       <p>Climb three Layers. Pick your path on the map: elites are dangerous but drop mods. Win or lose, you earn Data that unlocks new cards, a new runner and harder Threat levels.</p>
       <p class="dim">Keys: 1–9 pick a card · then click an enemy (or 1–5) to target · E end turn · O overclock · Esc cancel.</p></div>` });
   },

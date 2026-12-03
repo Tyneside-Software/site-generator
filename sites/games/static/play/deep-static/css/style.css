@@ -178,6 +178,8 @@ main#screen { padding: 14px; max-width: 1280px; margin: 0 auto; }
 .card .ctext { font-size: 12px; line-height: 1.35; white-space: pre-line; flex: 1; }
 .card .ctext b.kw { color: var(--green); }
 .card .ctext b.kw.hot { color: #ff9f40; }
+.card .ctext b.kw.link { color: inherit; }
+.card .ctext b.kw.link.on { color: var(--green); }
 .card .ctext .num.up { color: var(--green); font-weight: 700; } .card .ctext .num.down { color: var(--bad); font-weight: 700; }
 .card .crar { position: absolute; bottom: 4px; right: 6px; font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; }
 .crar.uncommon { color: var(--cyan); } .crar.rare { color: var(--yellow); } .crar.common, .crar.starter { color: var(--dim); } .crar.junk { color: #8888aa; }
