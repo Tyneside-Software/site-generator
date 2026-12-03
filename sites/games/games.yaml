@@ -102,3 +102,11 @@
   description: Pick a road and hold it. Six towers, five ranks, waves that do not end.
   status: playable
   emoji: "🔺"
+
+- id: iron-vigil
+  title: Iron Vigil
+  slug: iron-vigil
+  path: play/iron-vigil/index.html
+  description: Turn-based squad tactics. Cover, flanks, overwatch and permadeath. Six classes, twenty missions, then it never ends.
+  status: playable
+  emoji: "🎖️"

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Iron Vigil</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- Base / campaign screen -->
+  <section id="base" class="hidden">
+    <header class="topbar">
+      <h1>IRON VIGIL <small>Command</small></h1>
+      <div id="baseStats" class="stats"></div>
+    </header>
+    <div class="base-grid">
+      <div class="panel">
+        <h3>Roster <span class="dim">— click soldiers to add/remove from the squad</span></h3>
+        <div id="roster"></div>
+        <div class="btnrow">
+          <button id="btnHire"></button>
+          <button id="btnLaunch" class="primary"></button>
+        </div>
+        <p class="dim small">Recruits arrive as Riflemen. Use the Train menu on a soldier to switch to an unlocked class. Mixed squads earn bonus credits.</p>
+        <h3>Next operation</h3>
+        <div id="nextOp" class="briefing"></div>
+      </div>
+      <div class="panel">
+        <h3>Armory <span class="dim">— classes and upgrades (upgrades apply to every soldier of that class)</span></h3>
+        <div id="armory"></div>
+        <h3>Operations log</h3>
+        <div id="history" class="scroll"></div>
+        <h3>Memorial</h3>
+        <div id="memorial" class="scroll"></div>
+        <h3>Save data</h3>
+        <p class="dim small">Progress autosaves in this browser after every action. Export a backup file if you want extra safety.</p>
+        <div class="btnrow">
+          <button id="btnExport">Export save</button>
+          <button id="btnImport">Import save</button>
+          <button id="btnReset" class="danger">New campaign</button>
+          <input type="file" id="importFile" accept=".json,application/json" hidden>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tactical mission screen -->
+  <section id="mission" class="hidden">
+    <header class="topbar">
+      <h1 id="opName"></h1>
+      <div id="turnInfo" class="dim"></div>
+    </header>
+    <div class="mission-grid">
+      <div class="board-wrap">
+        <canvas id="board"></canvas>
+        <div id="hoverInfo" class="dim small"></div>
+      </div>
+      <aside class="side">
+        <div id="objective" class="panel tight"></div>
+        <div id="squad"></div>
+        <div class="panel tight">
+          <div id="unitInfo"></div>
+          <h4>Targets</h4>
+          <div id="targets"></div>
+          <div id="shot"></div>
+          <div class="btnrow">
+            <button id="btnFire">Aim [F]</button>
+            <button id="btnOverwatch">Overwatch [O]</button>
+            <button id="btnReload">Reload [R]</button>
+            <button id="btnAbility" class="hidden"></button>
+            <button id="btnDisarm" class="hidden">Disarm [X]</button>
+          </div>
+          <div class="btnrow">
+            <button id="btnEnd" class="primary">End turn [E]</button>
+            <button id="btnAbort" class="danger">Evacuate</button>
+          </div>
+        </div>
+        <div id="log" class="panel tight scroll"></div>
+        <div class="help dim small">
+          Click soldier to select · Click tile to move (blue = 1 AP, yellow = dash 2 AP) ·
+          Click enemy to aim, click again to fire · Tab = next soldier · Right-click = cancel aim or ability.
+          Shields show cover: solid = full, faint = half. Firing ends a soldier's turn.
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <div id="modal" class="hidden"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/board.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
