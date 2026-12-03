@@ -219,7 +219,7 @@ const UI = {
           <div class="ctrls">
             <div data-tip="Cycles: spend them to play cards. Refills to ${BASE_CYCLES + modFlag(run, 'cycles')} each turn."><div class="cycles">${c.cycles}</div><div class="small dim" style="text-align:center">CYCLES</div></div>
             <button class="warn" data-act="overclock" ${canOverclock(run) ? '' : 'disabled'} data-tip="Overclock [O]: +1 Cycle, +${Math.max(0, 3 + modFlag(run, 'overclockHeat'))} Heat. ${ocLeft} left this turn.">Overclock ${ocLeft > 1 ? '×' + ocLeft : ''}</button>
-            <button class="primary endturn" data-act="endturn" ${c.phase === 'player' && !c.over ? '' : 'disabled'}>${c.phase === 'enemy' ? 'Enemy turn…' : 'End turn [E]'}</button>
+            <button class="primary endturn" data-act="endturn" ${c.phase === 'player' && !c.over ? '' : 'disabled'}>${c.phase === 'enemy' ? 'Enemy turn…' : 'End turn'}</button>
           </div>
           <div class="piles">
             <button data-pile="draw" data-tip="Draw pile (shown sorted, not in order)">Draw ${c.draw.length}</button>
@@ -443,7 +443,7 @@ const UI = {
   // ---------- Overlay: deck view / pile view / picker ----------
   openDeck(list, title) {
     const sorted = list.slice().sort((a, b) => 'MCYPW'.indexOf(CARDS[a.key].c) - 'MCYPW'.indexOf(CARDS[b.key].c) || CARDS[a.key].name.localeCompare(CARDS[b.key].name));
-    $('#overlay').innerHTML = `<div class="ohead"><h2 style="margin:0">${esc(title)} (${list.length})</h2><button data-act="closeov">Close [Esc]</button></div>
+    $('#overlay').innerHTML = `<div class="ohead"><h2 style="margin:0">${esc(title)} (${list.length})</h2><button data-act="closeov">Close</button></div>
       <div class="ogrid">${sorted.map(inst => UI.cardHTML(inst, { cls: 'mini' })).join('') || '<span class="dim">Empty.</span>'}</div>`;
     $('#overlay').classList.remove('hidden');
     UI.picker = null;

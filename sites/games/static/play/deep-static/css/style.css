@@ -102,7 +102,7 @@ main#screen { padding: 14px; max-width: 1280px; margin: 0 auto; }
 
 /* ---------- Combat ---------- */
 .combat { display: flex; flex-direction: column; gap: 12px; }
-.foes { display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; min-height: 210px; align-items: flex-end; padding-top: 6px; }
+.foes { display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; min-height: 210px; align-items: flex-end; padding-top: 6px; margin-bottom: 14px; }
 .foe { width: 190px; border: 3px solid rgba(255, 51, 102, 0.55); background: var(--panel-2); padding: 8px 10px; position: relative; transition: transform .15s; }
 .foe.elite { border-color: var(--yellow); }
 .foe.boss { border-color: var(--magenta); width: 240px; box-shadow: var(--glow-m); }
@@ -246,3 +246,14 @@ main#screen { padding: 14px; max-width: 1280px; margin: 0 auto; }
 .card.kfocus, .foe.kfocus { transform: translateY(-8px); }
 .mnode.kfocus { outline: none !important; box-shadow: none !important; }
 .mnode.kfocus .ring { stroke: #fff; stroke-width: 5; fill: #1a1a3a; }
+
+/* Key labels (keys.js) */
+kbd.key { display: inline-block; min-width: 16px; padding: 1px 4px; margin-left: 7px; border-radius: 3px; background: #fff; color: #000;
+  font: 700 11px/1.2 "Courier New", monospace; text-align: center; letter-spacing: 0; text-transform: none; vertical-align: middle; box-shadow: 0 0 6px rgba(255,255,255,0.5); }
+kbd.key.pre { margin: 0 8px 0 0; }
+kbd.key.mini { margin-left: 4px; font-size: 9px; padding: 0 3px; min-width: 0; }
+kbd.key.corner { position: absolute; top: -10px; right: -10px; margin: 0; z-index: 2; }
+kbd.key.corner.big { font-size: 14px; padding: 2px 7px; }
+kbd.key.under { position: absolute; bottom: -10px; left: 50%; transform: translateX(-50%); margin: 0; z-index: 2; }
+.mkey { pointer-events: none; }
+.modcard { position: relative; }

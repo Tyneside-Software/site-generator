@@ -65,13 +65,24 @@ const Keys = {
     // Aim cards at the focused foe so the damage preview matches.
     if (Keys.targeting() && el.matches('.foe')) {
       Keys.lastFoe = Keys.cur;
-      if (UI.hoverFoe !== el.dataset.uid) { UI.hoverFoe = el.dataset.uid; UI.renderCombat(); return Keys.paint(); }
+      if (UI.hoverFoe !== el.dataset.uid) { UI.hoverFoe = el.dataset.uid; UI.renderCombat(); Keys.label(); return Keys.paint(); }
     }
     el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     const text = Keys.tipFor(el);
     if (!text) { tip.classList.add('hidden'); return; }
     tip.textContent = text; tip.classList.remove('hidden');
     const r = el.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight;
+    if (el.matches('.foe')) {
+      // Beside the whole enemy row, so it covers neither another enemy nor Overclock / End turn below.
+      const foes = $$('#screen .foe').map(f => f.getBoundingClientRect()).filter(q => q.width);
+      const L = Math.min(...foes.map(q => q.left)), R = Math.max(...foes.map(q => q.right)), T = Math.min(...foes.map(q => q.top));
+      const w = tip.offsetWidth;
+      if (R + 12 + w < W) tip.style.left = (R + 12) + 'px';
+      else if (L - 12 - w > 0) tip.style.left = (L - 12 - w) + 'px';
+      else { tip.style.left = Math.max(8, Math.min(r.left, W - w - 8)) + 'px'; tip.style.top = (r.bottom + 8) + 'px'; return; }
+      tip.style.top = Math.max(8, Math.min(T, H - tip.offsetHeight - 8)) + 'px';
+      return;
+    }
     const x = Math.max(8, Math.min(r.left, W - tip.offsetWidth - 8));
     const below = r.bottom + 8 + tip.offsetHeight < H;
     tip.style.left = x + 'px'; tip.style.top = (below ? r.bottom + 8 : Math.max(8, r.top - tip.offsetHeight - 8)) + 'px';
@@ -191,10 +202,61 @@ const Keys = {
   },
 };
 
+// ---------- On-screen key labels ----------
+// Badges are added after every render from the same rules the handlers use, so a label can't lie.
+Keys.badge = (el, key, cls = '') => {
+  if (!el) return;
+  const k = document.createElement('kbd'); k.className = 'key ' + cls; k.textContent = key;
+  if (cls.includes('pre')) el.prepend(k); else el.append(k);
+};
+Keys.label = () => {
+  $$('kbd.key, .mkey').forEach(k => k.remove());
+  const B = Keys.badge, q = s => document.querySelector(s);
+  // Dialogs and overlays.
+  if (Keys.dialogOpen()) {
+    B(q('#dlgNo'), 'Esc'); B(q('#mClose'), 'Esc');
+    if (!q('#dlgNo')) B(q('#dlgYes'), 'Enter');
+    return;
+  }
+  B(q('[data-act="closeov"]'), 'Esc'); B(q('[data-act="cancelpick"]'), 'Esc');
+  $$('#overlay [data-pick]').slice(0, 9).forEach((el, i) => B(el, i + 1, 'corner'));
+  // HUD.
+  B(q('#hud [data-act="deck"]'), 'D'); B(q('#hud [data-act="menu"]'), 'M');
+  $$('#hud .script').forEach((el, i) => { if (el.dataset.script !== undefined) B(el, 'ZXV'[i], 'mini'); });
+  // Title.
+  B(q('[data-act="continue"]'), 'C'); B(q('[data-act="newrun"]'), 'N'); B(q('[data-act="howto"]'), 'H');
+  // Continue / leave buttons.
+  B(q('[data-act="leavereward"], [data-act="leavemarket"], [data-act="leaveevent"], [data-act="totitle"]'), 'C');
+  // Combat.
+  $$('#screen [data-hand]').slice(0, 9).forEach((el, i) => B(el, i + 1, 'under'));
+  if (Keys.targeting()) $$('#screen .foe.targetable').slice(0, 9).forEach((el, i) => B(el, i + 1, 'corner big'));
+  B(q('[data-act="overclock"]'), 'O'); B(q('[data-act="endturn"]'), 'E');
+  B(q('[data-pile="draw"]'), 'A'); B(q('[data-pile="discard"]'), 'S');
+  // Numbered choices.
+  $$('#screen [data-choice]').forEach((el, i) => B(el.querySelector('b') || el, i + 1, 'pre'));
+  $$('#screen [data-repair]').forEach((el, i) => B(el.querySelector('b') || el, i + 1, 'pre'));
+  const row = q('#screen .cardrow');
+  if (row) [...row.querySelectorAll('.card')].forEach((el, i) => B(el, i + 1, 'under'));
+  else $$('#screen [data-bossmod]').forEach((el, i) => B(el, i + 1, 'corner'));
+  // Map nodes (SVG): a small number tag above each reachable node, left to right.
+  const nodes = $$('#screen [data-node]').sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left);
+  nodes.slice(0, 9).forEach((g, i) => {
+    const c = g.querySelector('circle.ring'), cx = +c.getAttribute('cx'), cy = +c.getAttribute('cy'), r = +c.getAttribute('r');
+    const NS = 'http://www.w3.org/2000/svg', t = document.createElementNS(NS, 'g');
+    t.setAttribute('class', 'mkey');
+    t.innerHTML = `<rect x="${cx + r - 6}" y="${cy - r - 10}" width="16" height="16" rx="3" fill="#fff"/><text x="${cx + r + 2}" y="${cy - r + 2}" text-anchor="middle" font-size="12" font-weight="700" fill="#000">${i + 1}</text>`;
+    g.append(t);
+  });
+};
+for (const f of ['openDeck', 'openPicker']) { const o = UI[f]; UI[f] = function () { const r = o.apply(this, arguments); Keys.label(); Keys.paint(); return r; }; }
+for (const f of ['ask', 'menu']) { const o = UI[f]; UI[f] = function () { const r = o.apply(this, arguments); Keys.label(); return r; }; }
+{ const o = UI.closeOverlay; UI.closeOverlay = function () { const r = o.apply(this, arguments); Keys.label(); return r; }; }
+{ const o = UI.closeDialog; UI.closeDialog = function () { const r = o.apply(this, arguments); Keys.label(); return r; }; }
+
 document.addEventListener('keydown', ev => { Keys.onKey(ev); if (Keys.on) setTimeout(Keys.paint, 0); });
 // Using the mouse hides the ring (a re-render under a still mouse fires no mousemove, so this only reacts to real moves).
 document.addEventListener('mousemove', ev => { if (Keys.on && (Math.abs(ev.movementX) + Math.abs(ev.movementY) > 2)) { Keys.on = false; Keys.paint(); $('#tip').classList.add('hidden'); } });
 {
   const _r = UI.render;
-  UI.render = function () { const out = _r.apply(this, arguments); Keys.paint(); return out; };
+  UI.render = function () { const out = _r.apply(this, arguments); Keys.label(); Keys.paint(); return out; };
 }
