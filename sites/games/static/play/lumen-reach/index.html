@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lumen Reach · Tyneside Games</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="back-bar"><a href="https://tyneside.games/">← Tyneside Games</a><span class="brand-mark">Lumen Reach · hex empire</span></div>
+
+  <!-- Title / setup screen -->
+  <section id="title" class="hidden">
+    <div class="title-wrap">
+      <div class="logo">LUMEN<span>REACH</span></div>
+      <p class="tagline">The world went dark. Spread your light across a hex continent, outgrow and outfight rival houses, and end the age by conquest, by raising the Lumen Spire, or on score.</p>
+      <div class="title-grid">
+        <div class="panel">
+          <h3>New game</h3>
+          <div class="opt"><label>Map</label><div id="optSize" class="seg"></div></div>
+          <div class="opt"><label>Length</label><div id="optLength" class="seg"></div></div>
+          <div class="opt"><label>Difficulty</label><div id="optDiff" class="seg"></div></div>
+          <div id="diffDesc" class="dim small"></div>
+          <div class="opt"><label>Banner</label><div id="optBanner" class="seg wrap"></div></div>
+          <div id="bannerDesc" class="dim small"></div>
+          <div class="opt"><label>Seed</label><input id="optSeed" placeholder="random" maxlength="12"></div>
+          <div class="btnrow">
+            <button id="btnStart" class="primary">Light the lantern</button>
+            <button id="btnHelp2">How to play</button>
+          </div>
+        </div>
+        <div class="side-col">
+          <div id="resumeCard" class="panel hidden">
+            <h3>Continue</h3>
+            <div id="resumeInfo" class="small"></div>
+            <div class="btnrow"><button id="btnResume" class="primary">Resume</button><button id="btnDiscard" class="danger">Abandon</button></div>
+          </div>
+          <div class="panel">
+            <h3>Records</h3>
+            <div id="records" class="small"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Game screen -->
+  <section id="game" class="hidden">
+    <header class="topbar">
+      <h1>LUMEN REACH</h1>
+      <div id="turnInfo"></div>
+      <div id="empireStats" class="stats"></div>
+      <button id="researchBtn" class="research" title="Open the tech tree [T]"></button>
+      <div class="spacer"></div>
+      <button id="btnTech" title="Tech tree [T]">Tech</button>
+      <button id="btnHelp" title="Help [H]">?</button>
+      <button id="btnMenu" title="Menu">Menu</button>
+      <button id="btnEnd" class="small-end" title="End turn now [Shift+Enter]">End turn</button>
+      <button id="btnNext" class="primary next" title="Next order [Space]"></button>
+    </header>
+    <div class="game-grid">
+      <div class="map-wrap" id="mapWrap">
+        <canvas id="map"></canvas>
+        <div id="toasts"></div>
+        <div id="tip" class="hidden"></div>
+        <div id="aiBusy" class="hidden">Rival houses are moving…</div>
+        <div class="map-hint dim small">Drag or WASD to pan · wheel to zoom · right-click to cancel</div>
+      </div>
+      <aside class="side">
+        <div id="selCard" class="panel tight"></div>
+        <div id="rivals" class="panel tight"></div>
+        <details id="logBox" class="panel tight">
+          <summary>Chronicle</summary>
+          <div id="log" class="scroll"></div>
+        </details>
+      </aside>
+    </div>
+  </section>
+
+  <!-- Tech tree overlay -->
+  <div id="techOverlay" class="overlay hidden">
+    <div class="card wide">
+      <div class="row"><h2>Lore tree</h2><button id="techClose">Close [Esc]</button></div>
+      <p class="dim small" id="techHint"></p>
+      <div id="techTree"></div>
+    </div>
+  </div>
+
+  <!-- Help overlay -->
+  <div id="helpOverlay" class="overlay hidden">
+    <div class="card wide help">
+      <div class="row"><h2>How to play</h2><button id="helpClose">Close [Esc]</button></div>
+      <div id="helpBody"></div>
+    </div>
+  </div>
+
+  <!-- Game over -->
+  <div id="modal" class="overlay hidden"><div class="card" id="modalCard"></div></div>
+
+  <!-- In-game confirm dialog -->
+  <div id="dialog" class="overlay hidden">
+    <div class="card">
+      <h2 id="dialogTitle"></h2>
+      <div id="dialogBody" class="dialog-body"></div>
+      <div class="btnrow"><button id="dialogCancel">Cancel</button><button id="dialogOk" class="primary">OK</button></div>
+    </div>
+  </div>
+
+  <script src="js/util.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
