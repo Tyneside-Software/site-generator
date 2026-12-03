@@ -1,27 +1,27 @@
 # Playable games on the shelf — relative paths (work with file:// and GitHub Pages)
-- id: pong
-  title: Paddle Rally
-  slug: pong
-  path: play/pong/index.html
-  description: Classic paddles. 1P vs CPU or local 2P (P1 W/S, P2 arrows). First to 11.
+- id: iron-vigil
+  title: Iron Vigil
+  slug: iron-vigil
+  path: play/iron-vigil/index.html
+  description: Turn-based squad tactics. Cover, flanks, overwatch and permadeath. Six classes, twenty missions, then it never ends.
   status: playable
-  emoji: "🏓"
+  emoji: "🎖️"
 
-- id: tank-duel
-  title: Tank Duel
-  slug: tank-duel
-  path: play/tank-duel/index.html
-  description: Local arena combat. P1 WASD + F, P2 arrows + Enter. First to 5. Or vs CPU.
+- id: shardline
+  title: Shardline
+  slug: shardline
+  path: play/shardline/index.html
+  description: Pick a road and hold it. Six towers, five ranks, waves that do not end.
   status: playable
-  emoji: "🛡️"
+  emoji: "🔺"
 
-- id: space-invaders
-  title: Space Raiders
-  slug: space-invaders
-  path: play/space-invaders/index.html
-  description: Shoot the formation, duck behind bunkers, grab the mothership. Waves get faster.
+- id: jump-man
+  title: Jump Man
+  slug: jump-man
+  path: play/jump-man/index.html
+  description: Climb girders, jump barrels, grab the hammer. Reach the top before you get flattened.
   status: playable
-  emoji: "👾"
+  emoji: "🪜"
 
 - id: galaga
   title: Star Dive
@@ -39,22 +39,6 @@
   status: playable
   emoji: "🟡"
 
-- id: flap-dash
-  title: Flap Dash
-  slug: flap-dash
-  path: play/flap-dash/index.html
-  description: Tap to flap through the pipes. Simple, brutal, one more try.
-  status: playable
-  emoji: "🐦"
-
-- id: jump-man
-  title: Jump Man
-  slug: jump-man
-  path: play/jump-man/index.html
-  description: Climb girders, jump barrels, grab the hammer. Reach the top before you get flattened.
-  status: playable
-  emoji: "🪜"
-
 - id: tetris
   title: Block Fall
   slug: tetris
@@ -71,21 +55,13 @@
   status: playable
   emoji: "⏳"
 
-- id: snake
-  title: Snake
-  slug: snake
-  path: play/snake/index.html
-  description: Classic neon snake. Arrow keys or WASD. Eat food, don't hit walls or yourself.
+- id: space-invaders
+  title: Space Raiders
+  slug: space-invaders
+  path: play/space-invaders/index.html
+  description: Shoot the formation, duck behind bunkers, grab the mothership. Waves get faster.
   status: playable
-  emoji: "🐍"
-
-- id: geometry-dash
-  title: Geometry Jump Beta
-  slug: geometry-dash
-  path: play/geometry-dash/index.html
-  description: Hold jump to clear spikes. Browser runner with Geometry Jump–style physics.
-  status: playable
-  emoji: "◆"
+  emoji: "👾"
 
 - id: wave-rush
   title: Wave Rush
@@ -95,18 +71,42 @@
   status: playable
   emoji: "〰️"
 
-- id: shardline
-  title: Shardline
-  slug: shardline
-  path: play/shardline/index.html
-  description: Pick a road and hold it. Six towers, five ranks, waves that do not end.
+- id: tank-duel
+  title: Tank Duel
+  slug: tank-duel
+  path: play/tank-duel/index.html
+  description: Local arena combat. P1 WASD + F, P2 arrows + Enter. First to 5. Or vs CPU.
   status: playable
-  emoji: "🔺"
+  emoji: "🛡️"
 
-- id: iron-vigil
-  title: Iron Vigil
-  slug: iron-vigil
-  path: play/iron-vigil/index.html
-  description: Turn-based squad tactics. Cover, flanks, overwatch and permadeath. Six classes, twenty missions, then it never ends.
+- id: geometry-dash
+  title: Geometry Jump Beta
+  slug: geometry-dash
+  path: play/geometry-dash/index.html
+  description: Hold jump to clear spikes. Browser runner with Geometry Jump–style physics.
   status: playable
-  emoji: "🎖️"
+  emoji: "◆"
+
+- id: pong
+  title: Paddle Rally
+  slug: pong
+  path: play/pong/index.html
+  description: Classic paddles. 1P vs CPU or local 2P (P1 W/S, P2 arrows). First to 11.
+  status: playable
+  emoji: "🏓"
+
+- id: flap-dash
+  title: Flap Dash
+  slug: flap-dash
+  path: play/flap-dash/index.html
+  description: Tap to flap through the pipes. Simple, brutal, one more try.
+  status: playable
+  emoji: "🐦"
+
+- id: snake
+  title: Snake
+  slug: snake
+  path: play/snake/index.html
+  description: Classic neon snake. Arrow keys or WASD. Eat food, don't hit walls or yourself.
+  status: playable
+  emoji: "🐍"
