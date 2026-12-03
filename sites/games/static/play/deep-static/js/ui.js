@@ -207,7 +207,7 @@ const UI = {
     $('#screen').innerHTML = `
       <div class="combat">
         <div class="foes">${foesHTML}</div>
-        <div class="chainbar">${lc ? `Chain: <b style="color:${{ M: '#ff00ff', C: '#00ffff', Y: '#ffe600', P: '#ffffff' }[lc]}">${COLOR_NAME[lc]}</b> · play ${lc === 'P' ? 'any colour' : COLOR_NAME[lc] + ' or Prism'} to Link · Links this turn: <b class="g">${c.linksTurn}</b>` : `<span class="dim">Play two cards of the same colour in a row to Link.</span>`}</div>
+        <div class="chainbar">${lc ? `Chain: <b style="color:${{ M: '#ff00ff', C: '#00ffff', Y: '#ffe600', P: '#ffffff' }[lc]}">${COLOR_NAME[lc]}</b> · play ${lc === 'P' ? 'any colour' : COLOR_NAME[lc] + ' or Prism'} to Link · Links this turn: <b class="g">${c.linksTurn}</b>` : c.playedTurn === 0 && modFlag(run, 'firstLinks') ? `<b class="g">Prism Shard</b>: the first card you play this turn Links.` : `<span class="dim">Play two cards of the same colour in a row to Link.</span>`}</div>
         <div class="pzone">
           <div class="pstat" id="pstat">
             <div class="row"><b>${RUNNERS[run.runner].name}</b>${psts ? `<span class="statuses" style="margin:0">${psts}</span>` : ''}</div>
@@ -657,13 +657,10 @@ const KEYWORDS = {
   Cycle: 'Cycles: the energy you spend to play cards.',
 };
 
-// Only flag LINK on a card when linking it actually does something.
+// The LINK tag marks only cards with their own "Link:" bonus. Mods and Installs that reward every Link
+// (Chain Mail, "whenever you Link") are not the card's own effect, so they don't tag it.
 function linkMatters(run, inst) {
-  const d = CARDS[inst.key], c = run.combat;
-  if (/Link/.test(d.text(inst.up, UI.fmt()))) return true;
-  if (run.mods.some(k => MODS[k].link)) return true;
-  if (c.powers.some(p => CARDS[p.key].hooks && CARDS[p.key].hooks.link)) return true;
-  return c.hand.some(h => h !== inst && /each Link|per Link/.test(CARDS[h.key].text(h.up, UI.fmt())));
+  return /\bLink:/.test(CARDS[inst.key].text(inst.up, UI.fmt()));
 }
 
 // Short descriptions shown when hovering an enemy.
