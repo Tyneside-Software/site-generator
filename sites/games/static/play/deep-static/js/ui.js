@@ -498,6 +498,7 @@ const UI = {
       <p><b class="y">Heat</b>: Overclock [O] for +1 Cycle and +3 Heat. Cards with <b>Hot</b> get a bonus at 5+ Heat.
         Heat cools by 2 each turn. Hit 10 and you <b class="bad">Meltdown</b>: lose 8 Integrity and gain a Burnout.</p>
       <p>Status: <b class="m">Exposed</b> takes +50% attack damage · <b class="c">Glitched</b> deals −25% · <b class="g">Corrode</b> loses that much each turn, then fades · <b class="y">Boost</b> +1 damage per hit.</p>
+      <p><b class="c">Keyboard</b>: arrows (or Tab) move, Enter or Space selects, Esc backs out. Combat: 1–9 play a card, then 1–5 or arrows pick a target · E end turn · O overclock · Z/X/V scripts · A draw pile · S discard · D deck · M menu. Elsewhere, 1–9 pick a choice and C continues.</p>
       <p>Climb three Layers. Pick your path on the map: elites are dangerous but drop mods. Win or lose, you earn Data that unlocks new cards, a new runner and harder Threat levels.</p>
       <p class="dim">Keys: 1–9 pick a card · then click an enemy (or 1–5) to target · E end turn · O overclock · Esc cancel.</p></div>` });
   },
@@ -589,20 +590,7 @@ const UI = {
       const x = Math.min(ev.clientX + 16, window.innerWidth - tip.offsetWidth - 8), y = Math.min(ev.clientY + 16, window.innerHeight - tip.offsetHeight - 8);
       tip.style.left = x + 'px'; tip.style.top = y + 'px';
     });
-    document.addEventListener('keydown', ev => {
-      if (UI._dlg) { if (ev.key === 'Escape') UI.closeDialog(false); else if (ev.key === 'Enter') { ev.preventDefault(); UI.closeDialog(true); } return; }
-      if (!$('#overlay').classList.contains('hidden')) { if (ev.key === 'Escape' && !(UI.picker && UI.picker.mandatory)) UI.closeOverlay(true); return; }
-      const run = S.run; if (!run || run.screen !== 'combat' || !run.combat) return;
-      const k = ev.key.toLowerCase();
-      if (k === 'escape') { UI.sel = null; UI.render(); return; }
-      if (k === 'e') return UI.endTurn();
-      if (k === 'o') return UI.onAct('overclock');
-      if (/^[0-9]$/.test(k)) {
-        const n = k === '0' ? 10 : +k;
-        if (UI.sel) { const foes = run.combat.enemies.filter(e => e.alive); if (foes[n - 1]) UI.clickFoe(foes[n - 1].uid); return; }
-        UI.clickCard(n - 1);
-      }
-    });
+    // Keyboard input lives in keys.js.
   },
   refreshHand() { if (S.run && S.run.screen === 'combat') UI.renderCombat(); },
   async onAct(a) {

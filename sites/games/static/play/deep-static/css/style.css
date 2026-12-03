@@ -240,3 +240,9 @@ main#screen { padding: 14px; max-width: 1280px; margin: 0 auto; }
   .pzone { grid-template-columns: 1fr; }
   .card { width: 132px; min-height: 190px; }
 }
+
+/* Keyboard focus ring (keys.js) */
+.kfocus { outline: 3px solid #fff !important; outline-offset: 3px; box-shadow: 0 0 16px rgba(255, 255, 255, 0.75) !important; }
+.card.kfocus, .foe.kfocus { transform: translateY(-8px); }
+.mnode.kfocus { outline: none !important; box-shadow: none !important; }
+.mnode.kfocus .ring { stroke: #fff; stroke-width: 5; fill: #1a1a3a; }
