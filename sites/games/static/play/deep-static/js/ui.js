@@ -160,9 +160,12 @@ const UI = {
     const base = inst.up && d.costUp != null ? d.costUp : d.cost;
     const cost = o.combat ? cardCost(run, inst) : base;
     let text = d.text(inst.up, UI.fmt(inst, o.target));
-    text = text.replace(/\b(Link|Hot|Purge|Cache|Install|Prism|Unplayable)\b/g, (w) => `<b class="kw ${w === 'Hot' ? 'hot' : ''}">${w}</b>`);
+    const kws = new Set();
+    text = text.replace(/\b(Link|Hot|Purge|Cache|Install|Prism|Unplayable)\b/g, (w) => { kws.add(w); return `<b class="kw ${w === 'Hot' ? 'hot' : ''}">${w}</b>`; });
+    for (const st of ['Exposed', 'Glitched', 'Corrode', 'Boost', 'Jam', 'Firewall', 'Heat', 'Cycle']) if (text.includes(st)) kws.add(st);
+    const tip = [o.tip, ...[...kws].map(k => KEYWORDS[k]).filter(Boolean)].filter(Boolean).join('\n');
     const scr = inst.color && inst.color !== d.c ? ' (scrambled)' : '';
-    return `<div class="card ${col} ${inst.up ? 'up' : ''} ${o.cls || ''}" ${o.attrs || ''}>
+    return `<div class="card ${col} ${inst.up ? 'up' : ''} ${o.cls || ''}" ${o.attrs || ''} ${tip ? `data-tip="${esc(tip)}"` : ''}>
       ${cost >= 0 ? `<div class="cost ${cost < base ? 'cheaper' : ''}">${cost}</div>` : ''}
       <div class="cname">${esc(d.name)}${inst.up ? '+' : ''}</div>
       <div class="ctype">${COLOR_NAME[col]}${scr} · ${TYPE_NAME[d.type]}</div>
@@ -196,7 +199,7 @@ const UI = {
       const isSel = sel && sel.kind === 'card' && sel.idx === i;
       const target = UI.hoverFoe ? c.enemies.find(e => e.uid === UI.hoverFoe) : (c.enemies.filter(e => e.alive).length === 1 ? c.enemies.find(e => e.alive) : null);
       return UI.cardHTML(inst, { combat: true, target, cls: `${why ? 'off' : ''} ${link ? 'linkable' : ''} ${isSel ? 'sel' : ''}`,
-        attrs: `data-hand="${i}" ${why ? `data-tip="${esc(why)}"` : ''}` });
+        attrs: `data-hand="${i}"`, tip: why ? `✕ ${why}` : '' });
     }).join('');
     const lc = c.lastColor;
     const ocLeft = maxOverclocks(run, c) - c.overclocks;
@@ -615,6 +618,22 @@ const UI = {
     if (a === 'leaveevent') return UI.act(() => { run.event = null; run.screen = 'map'; });
     if (a === 'totitle') { UI.showLast = false; return UI.render(); }
   },
+};
+
+const KEYWORDS = {
+  Link: 'Link: triggers when this card is the same colour as the previous card you played this turn.',
+  Hot: 'Hot: bonus while your Heat is at the Hot mark (5+ by default).',
+  Purge: 'Purge: removed for the rest of this combat once played.',
+  Cache: 'Cache: stays in your hand at the end of your turn.',
+  Install: 'Install: a lasting effect for the rest of this combat.',
+  Prism: 'Prism: Links with any colour, and any colour Links with it.',
+  Unplayable: 'Unplayable: junk. It just clogs your hand.',
+  Exposed: 'Exposed: takes 50% more attack damage.', Glitched: 'Glitched: deals 25% less attack damage.',
+  Corrode: 'Corrode: loses that much Integrity at the end of its turn, then drops by 1.',
+  Boost: 'Boost: +1 damage per attack hit, per stack.', Jam: 'Jam: the enemy\'s next intent fizzles.',
+  Firewall: 'Firewall: absorbs damage. Yours clears at the start of your turn.',
+  Heat: 'Heat: at 10 you Meltdown (lose 8 Integrity, gain a Burnout). Cools by 2 each turn.',
+  Cycle: 'Cycles: the energy you spend to play cards.',
 };
 
 // Only flag LINK on a card when linking it actually does something.

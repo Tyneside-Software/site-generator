@@ -419,6 +419,6 @@ const STATUS_INFO = {
   corrode: { name: 'Corrode', tip: 'Loses this much Integrity at the end of its turn, then it drops by 1.', cls: 'g' },
   boost: { name: 'Boost', tip: '+1 damage per attack hit, per stack. Lasts the combat.', cls: 'y' },
   spikes: { name: 'Spikes', tip: 'Attackers take this much damage per hit.', cls: 'c' },
-  phased: { name: 'Phased', tip: 'Attacks can\'t reach your Integrity this turn.', cls: 'c' },
+  phased: { name: 'Phased', tip: 'Attacks can\'t reach your Integrity until your next turn.', cls: 'c' },
   jammed: { name: 'Jammed', tip: 'Its next intent fizzles.', cls: 'c' },
 };

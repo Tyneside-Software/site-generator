@@ -191,7 +191,7 @@ card('scatterbrain', { name: 'Scatter Shot', c: 'M', type: 'atk', cost: 2, r: 'u
   text: (u, f) => `Deal ${f.d(4, true)} damage to random enemies ${v(u, 4, 6)} times.`,
   play: (g, u) => g.hit('rand', 4, v(u, 4, 6)) });
 card('ghostprotocol', { name: 'Ghost Mode', c: 'C', cost: 2, r: 'rare', pack: 1, purge: true,
-  text: u => `${v(u, 'Gain 2 Exposed. ', '')}Enemies can't damage your Integrity this turn (Firewall still takes hits). Purge.`,
+  text: u => `${v(u, 'Gain 2 Exposed. ', '')}Until your next turn, attacks can't damage your Integrity (Firewall still takes hits). Purge.`,
   play: (g, u) => { g.status('self', 'phased', 1); if (!u) g.status('self', 'exposed', 2); } });
 card('meltdownprotocol', { name: 'Fission', c: 'Y', type: 'ins', cost: 1, r: 'rare', pack: 1, tag: 'volt',
   text: u => `Install: whenever you Meltdown, deal ${v(u, 15, 22)} damage to ALL enemies.`,
