@@ -16,6 +16,7 @@ const UI = {
     cv.addEventListener('click', ev => { const t = tileAt(ev); if (t) UI.clickTile(t.x, t.y); });
 
     document.addEventListener('keydown', ev => {
+      if (UI.dialogKey(ev)) return;
       if (!G.data.mission || !$('#modal').classList.contains('hidden')) return;
       const u = selUnit();
       const k = ev.key.toLowerCase();
@@ -36,7 +37,39 @@ const UI = {
     $('#btnAbility').onclick = () => UI.ability();
     $('#btnDisarm').onclick = () => playerDisarm(selUnit());
     $('#btnEnd').onclick = () => UI.endTurn();
-    $('#btnAbort').onclick = () => { if (confirm('Evacuate the squad? The mission counts as a failure (no reward), but everyone gets out.')) abortMission(); };
+    $('#btnAbort').onclick = async () => {
+      if (await UI.ask({ title: 'Evacuate?', body: 'The mission counts as a failure (no reward), but everyone gets out.', ok: 'Evacuate', danger: true })) abortMission();
+    };
+  },
+
+  // In-game confirmation dialog (replaces the browser's confirm/alert). Resolves true for OK, false for cancel.
+  // Enter confirms, Escape cancels; game hotkeys are blocked while it is open.
+  ask({ title, body = '', ok = 'Confirm', cancel = 'Cancel', danger = false }) {
+    UI.closeDialog(false);
+    return new Promise(resolve => {
+      const d = $('#dialog');
+      d.innerHTML = `<div class="card ${danger ? 'danger' : ''}" role="dialog" aria-modal="true">
+        <h2>${esc(title)}</h2><div class="dialog-body">${body}</div>
+        <div class="btnrow">${cancel ? `<button id="dlgNo">${esc(cancel)}</button>` : ''}
+        <button id="dlgYes" class="${danger ? 'danger' : 'primary'}">${esc(ok)}</button></div></div>`;
+      d.classList.remove('hidden');
+      UI._dialog = resolve;
+      $('#dlgYes').onclick = () => UI.closeDialog(true);
+      if (cancel) $('#dlgNo').onclick = () => UI.closeDialog(false);
+      d.onclick = ev => { if (ev.target === d) UI.closeDialog(false); };
+      $('#dlgYes').focus();
+    });
+  },
+  tell(title, body) { return UI.ask({ title, body, ok: 'OK', cancel: null }); },
+  closeDialog(v) {
+    const r = UI._dialog; if (!r) return;
+    UI._dialog = null; $('#dialog').classList.add('hidden'); $('#dialog').innerHTML = ''; r(v);
+  },
+  dialogKey(ev) {
+    if (!UI._dialog) return false;
+    if (ev.key === 'Escape') UI.closeDialog(false);
+    else if (ev.key === 'Enter') { ev.preventDefault(); UI.closeDialog(true); }
+    return true;
   },
 
   clickTile(x, y) {
@@ -98,7 +131,11 @@ const UI = {
 
   endTurn() {
     const m = G.data.mission; if (!m || G.busy || m.phase !== 'player') return;
-    if (alive('player').some(p => p.ap === 2) && !confirm('Some soldiers have not acted yet. End turn anyway?')) return;
+    if (alive('player').some(p => p.ap === 2)) {
+      UI.ask({ title: 'End turn?', body: 'Some soldiers have not acted yet.', ok: 'End turn' })
+        .then(yes => { const m2 = G.data.mission; if (yes && m2 && !G.busy && m2.phase === 'player') endTurn(); });
+      return;
+    }
     endTurn();
   },
 
@@ -287,11 +324,18 @@ const UI = {
     }).join('');
     document.querySelectorAll('#roster .train').forEach(sel => {
       sel.onclick = ev => ev.stopPropagation();
-      sel.onchange = () => {
-        const s = c.roster.find(r => r.id === sel.dataset.id);
-        const price = sel.value && freeTraining(sel.value) ? 'free (unlock bonus)' : `${TRAIN_COST} credits`;
-        if (s && sel.value && confirm(`Train ${soldierName(s)} as ${CLASSES[sel.value].name} for ${price}? Rank and XP are kept.`))
-          trainSoldier(s, sel.value);
+      sel.onchange = async () => {
+        const s = c.roster.find(r => r.id === sel.dataset.id), to = sel.value;
+        if (!s || !to) return UI.showBase();
+        const k = CLASSES[to], w = WEAPONS[k.weapon];
+        const price = freeTraining(to) ? '<b class="good">Free</b> (unlock bonus)' : `<b class="warn">${TRAIN_COST} cr</b> (you have ${c.credits})`;
+        const yes = await UI.ask({
+          title: `Train as ${k.name}?`, ok: 'Train',
+          body: `<p><b>${esc(soldierName(s))}</b> retrains from ${CLASSES[s.cls].name} to <span class="cls-name">${k.name}</span>. Rank and XP are kept.</p>
+            <p class="small dim">${w.name} ${w.dmg[0]}–${w.dmg[1]} dmg · Move ${k.mobility} · Sight ${k.vision}</p>
+            <p class="small">${esc(k.perk)}</p><p>Cost: ${price}</p>`,
+        });
+        if (yes) trainSoldier(s, to);
         UI.showBase();
       };
     });
@@ -350,7 +394,17 @@ const UI = {
         <div class="small dim">${w.name} ${w.dmg[0]}–${w.dmg[1]} dmg, ${w.ammo} ammo · Move ${k.mobility} · Sight ${k.vision}</div>
         <div class="small">${esc(k.perk)}</div>${ups}</div>`;
     }).join('');
-    document.querySelectorAll('#armory .buy').forEach(b => b.onclick = () => { buyUpgrade(b.dataset.cls); UI.showBase(); });
+    document.querySelectorAll('#armory .buy').forEach(b => b.onclick = async () => {
+      const key = b.dataset.cls, u = UPGRADES[key][c.upgrades[key] || 0];
+      const yes = await UI.ask({
+        title: `Buy ${u.name}?`, ok: `Buy for ${u.cost} cr`,
+        body: `<p><span class="cls-name">${CLASSES[key].name}</span> upgrade: ${esc(u.desc)}.</p>
+          <p class="small dim">Applies to every ${CLASSES[key].name} in the roster, now and in future.</p>
+          <p>Cost: <b class="warn">${u.cost} cr</b> (you have ${c.credits})</p>`,
+      });
+      if (yes) buyUpgrade(key);
+      UI.showBase();
+    });
     document.querySelectorAll('#roster .sol').forEach(el => el.onclick = () => {
       const s = c.roster.find(r => r.id === el.dataset.id);
       if (!s || s.wounded > 0) return;
@@ -371,10 +425,10 @@ const UI = {
     $('#btnImport').onclick = () => $('#importFile').click();
     $('#importFile').onchange = async ev => {
       const f = ev.target.files[0]; if (!f) return;
-      try { await Save.importFile(f); } catch (e) { alert('Could not import: ' + e.message); }
+      try { await Save.importFile(f); } catch (e) { UI.tell('Import failed', esc('Could not import: ' + e.message)); }
     };
-    $('#btnReset').onclick = () => {
-      if (!confirm('Delete this campaign and start over? This cannot be undone (export a backup first if unsure).')) return;
+    $('#btnReset').onclick = async () => {
+      if (!await UI.ask({ title: 'Delete campaign?', body: 'Start over from scratch. This cannot be undone (export a backup first if unsure).', ok: 'Delete', danger: true })) return;
       Save.wipe(); location.reload();
     };
   },
