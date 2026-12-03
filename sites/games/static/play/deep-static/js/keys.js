@@ -80,7 +80,10 @@ const Keys = {
       if (R + 12 + w < W) tip.style.left = (R + 12) + 'px';
       else if (L - 12 - w > 0) tip.style.left = (L - 12 - w) + 'px';
       else { tip.style.left = Math.max(8, Math.min(r.left, W - w - 8)) + 'px'; tip.style.top = (r.bottom + 8) + 'px'; return; }
-      tip.style.top = Math.max(8, Math.min(T, H - tip.offsetHeight - 8)) + 'px';
+      // Keep it above the player zone (piles, Overclock) where there's room, but below the HUD.
+      const pz = $('#screen .pzone'), hud = $('#hud');
+      const floor = pz ? pz.getBoundingClientRect().top - 6 : H - 8, ceil = hud && hud.getClientRects().length ? hud.getBoundingClientRect().bottom + 4 : 8;
+      tip.style.top = Math.max(ceil, Math.min(T, floor - tip.offsetHeight)) + 'px';
       return;
     }
     const x = Math.max(8, Math.min(r.left, W - tip.offsetWidth - 8));
@@ -89,7 +92,8 @@ const Keys = {
   },
   // Foes and the player panel gather every tooltip inside them, since you can't hover the small chips.
   tipFor(el) {
-    if (el.matches('.foe, #pstat')) return [el.dataset.tip, ...[...el.querySelectorAll('[data-tip]')].map(e => e.dataset.tip)].filter(Boolean).join('\n');
+    if (el.matches('.foe')) return el.dataset.tip || '';
+    if (el.matches('#pstat')) return [el.dataset.tip, ...[...el.querySelectorAll('[data-tip]')].map(e => e.dataset.tip)].filter(Boolean).join('\n');
     return el.dataset.tip || '';
   },
 

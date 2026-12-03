@@ -182,7 +182,7 @@ const UI = {
       if (!e.alive) return `<div class="foe dead boss" data-uid="${e.uid}"><div class="glyph" style="color:${d.color}">${d.glyph}</div><div class="fname">${esc(e.name)}</div><div class="reboot">Rebooting in ${e.reboot}</div></div>`;
       const ints = c.phase === 'player' || true ? intentInfo(run, e) : [];
       const sts = Object.entries(e.st).filter(([k, n]) => n > 0).map(([k, n]) => `<span class="stchip ${STATUS_INFO[k].cls}" data-tip="${esc(STATUS_INFO[k].name + ': ' + STATUS_INFO[k].tip)}">${STATUS_INFO[k].name}${k === 'jammed' ? '' : ' ' + n}</span>`).join('');
-      return `<div class="foe ${d.elite ? 'elite' : ''} ${d.boss ? 'boss' : ''} ${targeting ? 'targetable' : ''}" data-uid="${e.uid}" data-tip="${esc(e.name + (FOE_TIPS[e.key] ? '\n' + FOE_TIPS[e.key] : ''))}">
+      return `<div class="foe ${d.elite ? 'elite' : ''} ${d.boss ? 'boss' : ''} ${targeting ? 'targetable' : ''}" data-uid="${e.uid}" data-tip="${esc(UI.foeDetails(run, e))}">
         <div class="intents">${e.st.jammed ? `<span class="intent def" data-tip="Jammed: this intent will fizzle.">JAMMED</span>` : ints.map(it => `<span class="intent ${it.icon}" data-tip="${esc(it.tip)}">${INTENT_GLYPH[it.icon]} ${it.text}</span>`).join('')}</div>
         <div class="glyph" style="color:${d.color}">${d.glyph}</div>
         <div class="fname">${esc(e.name)}</div>
@@ -229,6 +229,26 @@ const UI = {
         </div>
         <div class="hand">${hand || '<span class="dim" style="align-self:center">No cards in hand.</span>'}</div>
       </div>`;
+  },
+
+  // The enemy popup: its live numbers, what it does next, its statuses, and every move it can make.
+  foeDetails(run, e) {
+    const d = ENEMIES[e.key], lines = [];
+    lines.push(e.name.toUpperCase() + (d.boss ? ' · BOSS' : d.elite ? ' · ELITE' : ''));
+    lines.push(`Integrity ${e.hp}/${e.maxHp}${e.fw ? ` · Firewall ${e.fw}` : ''}`);
+    const next = intentInfo(run, e).map(it => it.tip);
+    if (e.st.jammed) lines.push('Next: nothing (Jammed)');
+    else if (next.length) lines.push(`Next: ${next.join(', ')}`);
+    const sts = Object.entries(e.st).filter(([k, n]) => n > 0 && k !== 'jammed')
+      .map(([k, n]) => `${STATUS_INFO[k].name} ${n}: ${STATUS_INFO[k].tip.split('. ')[0].replace(/\.$/, '')}`);
+    if (sts.length) lines.push('', ...sts);
+    lines.push('', 'Moves');
+    for (const k of Object.keys(d.moves)) {
+      const txt = intentInfo(run, Object.assign({}, e, { intent: k })).map(it => it.tip).join(', ');
+      lines.push(`· ${k[0].toUpperCase() + k.slice(1)}: ${txt || 'special'}`);
+    }
+    if (FOE_TIPS[e.key]) lines.push('', FOE_TIPS[e.key]);
+    return lines.join('\n');
   },
 
   // Integrity bar with a Firewall chip beside it. Firewall also shows as a cyan band over the bar.
