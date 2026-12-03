@@ -15,6 +15,14 @@
   status: playable
   emoji: "🔺"
 
+- id: deep-static
+  title: Deep Static
+  slug: deep-static
+  path: play/deep-static/index.html
+  description: Roguelite deckbuilder. Chain same-colour cards to Link, overclock for power, don't melt down. Three layers, three bosses.
+  status: playable
+  emoji: "🃏"
+
 - id: jump-man
   title: Jump Man
   slug: jump-man
