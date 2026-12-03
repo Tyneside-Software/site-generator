@@ -186,7 +186,7 @@ const UI = {
         <div class="intents">${e.st.jammed ? `<span class="intent def" data-tip="Jammed: this intent will fizzle.">JAMMED</span>` : ints.map(it => `<span class="intent ${it.icon}" data-tip="${esc(it.tip)}">${INTENT_GLYPH[it.icon]} ${it.text}</span>`).join('')}</div>
         <div class="glyph" style="color:${d.color}">${d.glyph}</div>
         <div class="fname">${esc(e.name)}</div>
-        <div class="hpbar">${e.fw ? `<span class="fwbadge" data-tip="Firewall: absorbs damage first.">⛨${e.fw}</span>` : ''}<i style="width:${Math.max(0, (e.hp / e.maxHp) * 100)}%"></i><span>${e.hp}/${e.maxHp}</span></div>
+        ${UI.vitals(e.hp, e.maxHp, e.fw, false)}
         <div class="statuses">${sts}</div></div>`;
     }).join('');
     const hotT = hotAt(run, c);
@@ -210,7 +210,7 @@ const UI = {
         <div class="pzone">
           <div class="pstat" id="pstat">
             <div class="row"><b>${RUNNERS[run.runner].name}</b>${psts ? `<span class="statuses" style="margin:0">${psts}</span>` : ''}</div>
-            <div class="hpbar p">${c.fw ? `<span class="fwbadge" data-tip="Firewall: absorbs damage first. Clears at the start of your turn.">⛨${c.fw}</span>` : ''}<i style="width:${(run.hp / run.maxHp) * 100}%"></i><span>${run.hp}/${run.maxHp}</span></div>
+            ${UI.vitals(run.hp, run.maxHp, c.fw, true)}
             <div class="row small" style="margin-top:8px" data-tip="Heat: Overclocking and some cards add Heat. Cards with Hot get a bonus at ${hotT}+ Heat (the magenta mark). At 10 you Meltdown: lose ${MELT_DMG} Integrity, Heat resets, and a Burnout joins your discard pile. Cools by ${2 + modFlag(run, 'cool')} at the end of your turn.">
               <span>HEAT <b class="${c.heat >= hotT ? 'y' : ''}">${c.heat}</b>/10 ${c.heat >= hotT ? '<b class="y">HOT</b>' : ''}</span><span class="dim">Hot at ${hotT}</span></div>
             <div class="heatbar">${heatCells}</div>
@@ -229,6 +229,18 @@ const UI = {
         </div>
         <div class="hand">${hand || '<span class="dim" style="align-self:center">No cards in hand.</span>'}</div>
       </div>`;
+  },
+
+  // Integrity bar with a Firewall chip beside it. Firewall also shows as a cyan band over the bar.
+  vitals(hp, maxHp, fw, isPlayer) {
+    const tip = isPlayer ? 'Your Firewall: absorbs damage before your Integrity. Clears at the start of your turn.'
+      : 'Firewall: absorbs your damage before its Integrity. Clears at the start of its turn.';
+    return `<div class="vitals ${fw ? 'shielded' : ''}">
+      <div class="fwchip ${fw ? '' : isPlayer ? 'zero' : 'none'}" data-tip="${tip}"><span>⛨</span><b>${fw}</b></div>
+      <div class="hpbar ${isPlayer ? 'p' : ''}" data-tip="Integrity ${hp}/${maxHp}${fw ? `, plus ${fw} Firewall` : ''}">
+        <i style="width:${Math.max(0, (hp / maxHp) * 100)}%"></i>
+        ${fw ? `<s style="width:${Math.min(100, (fw / maxHp) * 100)}%"></s>` : ''}
+        <span>${hp}/${maxHp}</span></div></div>`;
   },
 
   clickCard(i) {

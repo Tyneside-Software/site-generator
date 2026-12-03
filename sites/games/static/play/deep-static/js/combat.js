@@ -399,7 +399,7 @@ function intentInfo(run, e) {
   const c = run.combat, out = [];
   for (const [k, x, y, z] of mv.acts) {
     if (k === 'atk') out.push({ icon: 'atk', text: `${enemyDmg(c, e, x, run)}${y > 1 ? '×' + y : ''}`, tip: `Attack for ${enemyDmg(c, e, x, run)}${y > 1 ? `, ${y} times` : ''}` });
-    else if (k === 'fw' || k === 'fwAll') out.push({ icon: 'def', text: `${x}`, tip: k === 'fw' ? `Gain ${x} Firewall` : `Give every enemy ${x} Firewall` });
+    else if (k === 'fw' || k === 'fwAll') out.push({ icon: 'def', text: `+${x}${k === 'fwAll' ? ' ALL' : ''}`, tip: k === 'fw' ? `Will gain ${x} Firewall` : `Will give every enemy ${x} Firewall` });
     else if (k === 'boost' || k === 'boostAll' || k === 'grow') out.push({ icon: 'buff', text: `+${x}`, tip: k === 'boostAll' ? `All enemies gain ${x} Boost` : `Gain ${x} Boost` });
     else if (k === 'debuff') out.push({ icon: 'debuff', text: `${y}`, tip: `Apply ${y} ${STATUS_INFO[x].name}` });
     else if (k === 'junk') out.push({ icon: 'junk', text: `${y}`, tip: `Add ${y} ${CARDS[x].name} to your ${z} pile` });
