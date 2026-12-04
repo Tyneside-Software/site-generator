@@ -23,6 +23,14 @@
   status: playable
   emoji: "🃏"
 
+- id: lumen-reach
+  title: Lumen Reach
+  slug: lumen-reach
+  path: play/lumen-reach/index.html
+  description: "Spread your light across a hex continent: expand, research and outfight rival houses in a 60-turn empire game."
+  status: playable
+  emoji: "🏮"
+
 - id: jump-man
   title: Jump Man
   slug: jump-man
