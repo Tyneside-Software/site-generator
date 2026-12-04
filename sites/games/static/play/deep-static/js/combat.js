@@ -2,8 +2,8 @@
 // The combat lives in run.combat:
 //   c = { kind, turn, cycles, heat, fw, st, draw, hand, discard, purged, powers, enemies, lastColor, ... }
 // Card effects receive a context g (see Ctx below) with g.t (target), g.linked, g.hot and action methods.
-const HAND_MAX = 10, BASE_CYCLES = 3, BASE_DRAW = 5, MELT_AT = 10, MELT_DMG = 8;
-const newSt = () => ({ exposed: 0, glitched: 0, corrode: 0, boost: 0, spikes: 0, phased: 0, jammed: 0 });
+const DRONE_DMG = 3, MAX_DRONES = 10, HAND_MAX = 10, BASE_CYCLES = 3, BASE_DRAW = 5, MELT_AT = 10, MELT_DMG = 8;
+const newSt = () => ({ exposed: 0, glitched: 0, corrode: 0, boost: 0, spikes: 0, phased: 0, jammed: 0, drones: 0 });
 
 function cardDef(inst) { return CARDS[inst.key]; }
 function cardColor(inst) { return inst.color || CARDS[inst.key].c; }
@@ -23,7 +23,11 @@ class Ctx {
       }
     }
   }
-  block(n) { n = Math.max(0, Math.floor(n)); if (!n) return; this.c.fw += n; FX.push({ k: 'block', who: 'p', n }); }
+  block(n) {
+    n = Math.max(0, Math.floor(n)); if (!n || this.c.over) return;
+    this.c.fw += n; FX.push({ k: 'block', who: 'p', n });
+    for (const p of this.c.powers) { const h = CARDS[p.key].hooks; if (h && h.blockGain) h.blockGain(this, p, n); }
+  }
   draw(n) { drawCards(this, n); }
   cycles(n) { this.c.cycles += n; FX.push({ k: 'text', who: 'p', text: `+${n} CYCLE${n > 1 ? 'S' : ''}`, cls: 'y' }); }
   heal(n) { const r = this.run; const h = Math.min(n, r.maxHp - r.hp); r.hp += h; if (h) FX.push({ k: 'heal', who: 'p', n: h }); }
@@ -32,7 +36,11 @@ class Ctx {
   reshuffle() { const c = this.c; c.draw.push(...c.discard); c.discard = []; this.rng.shuffle(c.draw); }
   status(target, key, n) {
     if (!n || this.c.over) return;
-    if (target === 'self') { this.c.st[key] += n; FX.push({ k: 'status', who: 'p', key, n }); return; }
+    if (target === 'self') {
+      const s = this.c.st; s[key] = (s[key] || 0) + n;
+      if (key === 'drones') { s.drones = Math.min(MAX_DRONES, s.drones); }
+      FX.push({ k: 'status', who: 'p', key, n }); return;
+    }
     const list = target === 'all' ? this.foes() : [target];
     for (const e of list) {
       if (!e || !e.alive) continue;
@@ -155,17 +163,20 @@ function makeEnemy(run, key, slot) {
   if (run.threat >= 1 && d.elite) hp = Math.round(hp * 1.15);
   if (run.threat >= 2 && !d.elite && !d.boss) hp = Math.round(hp * 1.1);
   if (run.threat >= 10 && d.boss) hp = Math.round(hp * 1.25);
+  const mul = (layerSpec(run).hp || 1) * (campRule(run, 'hp') || 1);
+  if (mul !== 1) hp = Math.round(hp * mul);
   const e = { uid: 'e' + (++run.uid), key, name: d.name, hp, maxHp: hp, fw: run.threat >= 9 ? 5 : 0, st: newSt(),
     hist: [], turns: 0, mem: {}, intent: null, alive: true, stolen: 0, slot, reboot: 0 };
   e.st.spikes = d.spikes || 0;
   if (run.threat >= 7 && d.elite) e.st.boost += 2;
+  if (d.elite) e.st.boost += campRule(run, 'eliteBoost');
   return e;
 }
 function startCombat(run, kind, keys) {
   run.combat = {
     kind, turn: 0, cycles: 0, heat: 0, fw: 0, st: newSt(), draw: [], hand: [], discard: [], purged: [], powers: [],
     enemies: [], lastColor: null, overclocks: 0, playedTurn: 0, playedCombat: 0, linksTurn: 0,
-    next: { cycles: 0, draw: 0, keepFw: false }, carry: 0, discount: 0, flags: {}, phase: 'player', enemyIdx: 0,
+    next: { cycles: 0, draw: 0, keepFw: false, fw: 0 }, carry: 0, forceLink: 0, discount: 0, flags: {}, phase: 'player', enemyIdx: 0,
     bloomUsed: false, cheapUsed: {}, over: null, meltdowns: 0,
   };
   run.screen = 'combat';
@@ -182,13 +193,15 @@ function startTurn(run) {
   const c = run.combat, g = new Ctx(run);
   c.turn++; c.phase = 'player';
   const keep = c.next.keepFw || powerFlag(c, 'keepFw');
-  if (!keep) c.fw = 0;
+  if (!keep) c.fw = Math.min(c.fw, modFlag(run, 'fwKeep'));
   c.st.spikes = 0; c.st.phased = 0;
   c.cycles = BASE_CYCLES + modFlag(run, 'cycles') + c.next.cycles + c.carry;
-  const extraDraw = c.next.draw;
-  c.next = { cycles: 0, draw: 0, keepFw: false }; c.carry = 0;
-  c.overclocks = 0; c.playedTurn = 0; c.linksTurn = 0; c.lastColor = null; c.discount = 0;
+  c.cycles = Math.max(0, c.cycles);
+  const extraDraw = c.next.draw, nextFw = c.next.fw || 0;
+  c.next = { cycles: 0, draw: 0, keepFw: false, fw: 0 }; c.carry = 0;
+  c.overclocks = 0; c.playedTurn = 0; c.linksTurn = 0; c.lastColor = null; c.discount = 0; c.forceLink = 0;
   drawCards(g, BASE_DRAW + modFlag(run, 'draw') + extraDraw);
+  if (nextFw) g.block(nextFw);
   for (const k of run.mods) if (MODS[k].turnStart) MODS[k].turnStart(g);
   for (const p of c.powers) { const h = CARDS[p.key].hooks; if (h && h.turnStart) h.turnStart(g, p); }
 }
@@ -204,6 +217,7 @@ function cardCost(run, inst) {
 function wouldLink(run, inst) {
   const c = run.combat, col = cardColor(inst);
   if (col === 'W') return false;
+  if (c.forceLink > 0 || powerFlag(c, 'allLink')) return true;
   if (c.playedTurn === 0) return !!modFlag(run, 'firstLinks');
   const prev = c.lastColor;
   return !!prev && (prev === 'P' || col === 'P' || prev === col);
@@ -215,7 +229,7 @@ function cantPlay(run, inst) {
   const cost = cardCost(run, inst);
   if (cost < 0 || !d.play && d.type !== 'ins') return 'Unplayable';
   if (cost > c.cycles) return 'Not enough Cycles';
-  if (d.canPlay && !d.canPlay(new Ctx(run))) return 'Must be the first card this turn';
+  if (d.canPlay && !d.canPlay(new Ctx(run))) return d.why || 'Must be the first card this turn';
   return null;
 }
 function needsTarget(inst) { return !!cardDef(inst).tgt; }
@@ -233,6 +247,7 @@ function playCard(run, handIdx, targetUid) {
   if (modFlag(run, 'cheapFirst') && (d.c === 'P' || d.type === 'ins')) c.cheapUsed[d.key] = true;
   c.hand.splice(handIdx, 1);
   g.linked = wouldLink(run, inst);
+  if (c.forceLink > 0) c.forceLink--;
   g.hot = c.heat >= hotAt(run, c);
   const col = cardColor(inst);
   c.lastColor = col === 'W' ? null : col;
@@ -265,6 +280,7 @@ function overclock(run) {
   FX.push({ k: 'text', who: 'p', text: 'OVERCLOCK', cls: 'y' });
   g.heat(Math.max(0, 3 + modFlag(run, 'overclockHeat')));
   for (const k of run.mods) if (MODS[k].overclock && !c.over) MODS[k].overclock(g);
+  for (const p of c.powers) { const h = CARDS[p.key].hooks; if (h && h.overclock && !c.over) h.overclock(g, p); }
   checkWin(g);
   return true;
 }
@@ -285,6 +301,8 @@ function endPlayerTurn(run) {
   const c = run.combat, g = new Ctx(run);
   if (c.phase !== 'player' || c.over) return false;
   for (const p of c.powers) { const h = CARDS[p.key].hooks; if (h && h.turnEnd) h.turnEnd(g, p); }
+  if (c.st.drones > 0) for (let t = 0; t < 1 + powerFlag(c, 'droneFire') && !c.over; t++) fireDrones(g);
+  if (c.over) return true;
   for (const inst of c.hand) if (inst.key === 'burnout') loseHp(g, 2);
   const keep = c.hand.filter(i => cardDef(i).cache);
   c.discard.push(...c.hand.filter(i => !cardDef(i).cache));
@@ -343,6 +361,10 @@ function runMove(g, e, mv) {
     if (k === 'flee') { e.alive = false; e.fled = true; FX.push({ k: 'text', who: e.uid, text: 'FLED', cls: 'm' }); checkWin(g); }
     if (k === 'heat') changeHeat(g, x);
     if (k === 'strip') { if (c.fw) FX.push({ k: 'text', who: 'p', text: 'FIREWALL STRIPPED', cls: 'm' }); c.fw = 0; }
+    if (k === 'drain') { c.next.cycles -= x; FX.push({ k: 'text', who: 'p', text: `−${x} CYCLE NEXT TURN`, cls: 'm' }); }
+    if (k === 'cleanse') { e.st.corrode = 0; e.st.exposed = 0; e.st.glitched = 0; FX.push({ k: 'text', who: e.uid, text: 'CLEANSED', cls: 'c' }); }
+    if (k === 'spikes') { e.st.spikes += x; FX.push({ k: 'status', who: e.uid, key: 'spikes', n: x }); }
+    if (k === 'emp') { const n = Math.min(c.st.drones || 0, x); if (n) { c.st.drones -= n; FX.push({ k: 'text', who: 'p', text: `EMP: −${n} DRONE${n > 1 ? 'S' : ''}`, cls: 'm' }); } }
     if (k === 'scramble') {
       for (const inst of c.hand.concat(c.draw)) if ('MCY'.includes(cardColor(inst))) inst.color = g.rng.pick(['M', 'C', 'Y']);
       FX.push({ k: 'banner', text: 'SIGNAL SCRAMBLED', cls: 'bad' });
@@ -409,6 +431,10 @@ function intentInfo(run, e) {
     else if (k === 'flee') out.push({ icon: 'flee', text: '', tip: 'Escape with the stolen credits' });
     else if (k === 'heat') out.push({ icon: 'heat', text: `+${x}`, tip: `Add ${x} Heat to you` });
     else if (k === 'strip') out.push({ icon: 'strip', text: '', tip: 'Remove all your Firewall' });
+    else if (k === 'drain') out.push({ icon: 'drain', text: `−${x}`, tip: `You get ${x} fewer Cycle${x > 1 ? 's' : ''} next turn` });
+    else if (k === 'cleanse') out.push({ icon: 'cleanse', text: '', tip: 'Remove its own Corrode, Exposed and Glitched' });
+    else if (k === 'spikes') out.push({ icon: 'spikes', text: `+${x}`, tip: `Gain ${x} Spikes for good (your attacks take ${x} damage back per hit)` });
+    else if (k === 'emp') out.push({ icon: 'emp', text: `${x}`, tip: `Destroy up to ${x} of your Drones` });
     else if (k === 'scramble') out.push({ icon: 'scramble', text: '', tip: 'Scramble the colours of your hand and draw pile' });
   }
   return out;
@@ -420,5 +446,24 @@ const STATUS_INFO = {
   boost: { name: 'Boost', tip: '+1 damage per attack hit, per stack. Lasts the combat.', cls: 'y' },
   spikes: { name: 'Spikes', tip: 'Attackers take this much damage per hit.', cls: 'c' },
   phased: { name: 'Phased', tip: 'Attacks can\'t reach your Integrity until your next turn.', cls: 'c' },
+  drones: { name: 'Drones', tip: `At the end of your turn, each Drone deals ${DRONE_DMG} damage to a random enemy (ignores Boost). Max ${MAX_DRONES}.`, cls: 'y' },
   jammed: { name: 'Jammed', tip: 'Its next intent fizzles.', cls: 'c' },
 };
+
+// ---------- Drones ----------
+
+function droneDmg(c) { return DRONE_DMG + powerFlag(c, 'droneDmg'); }
+// Every Drone fires once at a random enemy.
+function fireDrones(g) {
+  const n = g.c.st.drones || 0;
+  if (!n || g.c.over) return;
+  FX.push({ k: 'text', who: 'p', text: `${n} DRONE${n > 1 ? 'S FIRE' : ' FIRES'}`, cls: 'y' });
+  g.hit('rand', droneDmg(g.c), n, true);
+}
+// The total attack damage enemies intend this turn (for Predict and the bot).
+function incomingAtk(run) {
+  const c = run.combat; let n = 0;
+  if (!c) return 0;
+  for (const e of c.enemies) if (e.alive && !e.st.jammed) for (const [k, x, y] of (ENEMIES[e.key].moves[e.intent] || { acts: [] }).acts) if (k === 'atk') n += enemyDmg(c, e, x, run) * (y || 1);
+  return n;
+}

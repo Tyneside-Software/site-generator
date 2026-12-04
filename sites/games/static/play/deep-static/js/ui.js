@@ -9,10 +9,10 @@ const NODE_STYLE = {
   market: { g: '$', col: '#ff00ff', name: 'Market' }, cache: { g: '◆', col: '#ffe600', name: 'Cache (free mod)' },
   boss: { g: '♛', col: '#ff00ff', name: 'Boss' },
 };
-const INTENT_GLYPH = { atk: '⚔', def: '⛨', buff: '▲', debuff: '☣', junk: '✉', heal: '✚', summon: '⊕', steal: '$', flee: '⇢', heat: '♨', strip: '⊘', scramble: '≈' };
+const INTENT_GLYPH = { atk: '⚔', def: '⛨', buff: '▲', debuff: '☣', junk: '✉', heal: '✚', summon: '⊕', steal: '$', flee: '⇢', heat: '♨', strip: '⊘', scramble: '≈', drain: '⌛', cleanse: '✧', spikes: '✹', emp: 'ϟ' };
 
 const UI = {
-  sel: null, hoverFoe: null, busy: false, ending: false, pickup: { runner: 'volt', threat: 0 },
+  sel: null, hoverFoe: null, busy: false, ending: false, pickup: { runner: 'volt', threat: 0, camp: 0 },
 
   // ---------- Generic action wrapper ----------
   act(fn) {
@@ -29,7 +29,7 @@ const UI = {
     UI.renderHud();
     const scr = run ? run.screen : (S.last && UI.showLast ? 'over' : 'title');
     const fnName = { title: 'renderTitle', map: 'renderMap', combat: 'renderCombat', reward: 'renderReward', market: 'renderMarket',
-      repair: 'renderRepair', event: 'renderEvent', over: 'renderOver' }[scr] || 'renderTitle';
+      repair: 'renderRepair', event: 'renderEvent', over: 'renderOver', draft: 'renderDraft' }[scr] || 'renderTitle';
     UI[fnName]();
   },
 
@@ -43,14 +43,15 @@ const UI = {
       <span class="who" style="color:${RUNNERS[run.runner].color}">${RUNNERS[run.runner].name}</span>
       <span class="stat" data-tip="Integrity: reach 0 and the run ends.">♥ <b class="g">${run.hp}</b>/${run.maxHp}</span>
       <span class="stat" data-tip="Credits: spend them at Markets.">¢ <b class="y">${run.credits}</b></span>
-      <span class="stat" data-tip="${LAYER_NAMES[run.layer]}: floor ${run.pos ? run.pos.r + 1 : 0} of ${FLOORS}">Floor <b class="c">${floorNo(run)}</b> · ${LAYER_NAMES[run.layer]}</span>
+      <span class="stat" data-tip="${esc(layerName(run))}: floor ${run.pos ? run.pos.r + 1 : 0} of ${FLOORS}. Layer ${run.layer + 1} of ${layerCount(run)}.">Floor <b class="c">${floorNo(run)}</b> · ${esc(layerName(run))}</span>
+      ${run.camp != null ? `<span class="stat y" data-tip="${esc('Campaign: ' + CAMPAIGNS[run.camp].name + '\n' + CAMPAIGNS[run.camp].notes.join('\n'))}">${esc(CAMPAIGNS[run.camp].name)}</span>` : ''}
       ${run.threat ? `<span class="stat m" data-tip="${esc(THREATS.slice(1, run.threat + 1).map((t, i) => `${i + 1}. ${t}`).join('\n'))}">Threat ${run.threat}</span>` : ''}
       <span class="mods">${run.mods.map(k => `<span class="modchip ${MODS[k].r === 'boss' ? 'boss' : MODS[k].r === 'start' ? 'start' : ''}" data-tip="${esc(MODS[k].name + '\n' + MODS[k].text)}">${MODS[k].glyph || '◆'}</span>`).join('')}</span>
       <span class="scripts">${run.scripts.map((k, i) => k
         ? `<span class="script full ${UI.sel && UI.sel.kind === 'script' && UI.sel.slot === i ? 'sel' : ''}" data-script="${i}" data-tip="${esc(SCRIPTS[k].name + '\n' + SCRIPTS[k].text + (inCombat ? '\nClick to run it.' : '\nUsable in combat.'))}">${esc(SCRIPTS[k].name)}</span>`
         : `<span class="script" data-tip="Empty script slot">·</span>`).join('')}</span>
       <span class="spacer"></span>
-      <button data-act="deck">Deck (${run.deck.length})</button>
+      ${run.screen === 'draft' ? '' : `<button data-act="deck">Deck (${run.deck.length})</button>`}
       <button data-act="menu">Menu</button>`;
   },
 
@@ -58,6 +59,7 @@ const UI = {
   renderTitle() {
     const m = S.meta, nu = nextUnlock(), pick = UI.pickup;
     if (!runnerUnlocked(pick.runner)) pick.runner = 'volt';
+    if (!campUnlocked(pick.camp)) pick.camp = 0;
     pick.threat = Math.min(pick.threat, m.threat[pick.runner]);
     const prevAt = nu ? (UNLOCKS[UNLOCKS.indexOf(nu) - 1] || { at: 0 }).at : 0;
     const pct = nu ? Math.round(((m.data - prevAt) / (nu.at - prevAt)) * 100) : 100;
@@ -67,7 +69,7 @@ const UI = {
           <div class="logo">DEEP STATIC</div>
           <div class="tagline">Jack in. Chain your code. Don't melt.</div>
           ${S.run ? `<div class="btnrow" style="margin-bottom:14px"><button class="primary" data-act="continue">Continue run</button>
-            <span class="dim small">${RUNNERS[S.run.runner].name} · floor ${floorNo(S.run)} · ${S.run.hp}/${S.run.maxHp} Integrity</span></div>` : ''}
+            <span class="dim small">${RUNNERS[S.run.runner].name}${S.run.camp != null ? ' · ' + esc(CAMPAIGNS[S.run.camp].name) : ''} · floor ${floorNo(S.run)} · ${S.run.hp}/${S.run.maxHp} Integrity</span></div>` : ''}
           <h3>Choose a runner</h3>
           <div class="runners">${Object.entries(RUNNERS).map(([k, r]) => {
             const ok = runnerUnlocked(k);
@@ -83,6 +85,17 @@ const UI = {
             ${m.threat[pick.runner] < 10 ? `<span class="dim small" style="align-self:center">Win at your highest Threat to unlock the next.</span>` : ''}</div>
           <div class="btnrow" style="margin-top:14px"><button class="primary" data-act="newrun">Start run</button>
             <button data-act="howto">How to play</button></div>
+          <h3 style="margin-top:20px">Campaigns</h3>
+          <div class="small dim">Longer runs. Build your starting deck from a budget, then descend further than ever. ${campUnlocked(0) ? 'Beat each campaign to unlock the next.' : '<b class="y">Win a run to unlock the first campaign.</b>'}</div>
+          <div class="camps">${CAMPAIGNS.map((cp, i) => {
+            const ok = campUnlocked(i), won = m.camps.won[i] || [];
+            return `<div class="camp ${ok ? '' : 'locked'} ${ok && pick.camp === i ? 'sel' : ''}" data-campaign="${i}">
+              <div class="rn">${i + 1}. ${esc(cp.name)} ${m.camps.done[i] ? '<span class="g small">✓ beaten</span>' : ''}</div>
+              <div class="small">${ok ? esc(cp.desc) : i === 0 ? 'Locked: win a run first.' : `Locked: beat ${esc(CAMPAIGNS[i - 1].name)} first.`}</div>
+              ${ok ? `<div class="small dim" style="margin-top:4px">${cp.notes.map(esc).join(' · ')} · ${cp.budget} build points · +${cp.reward} Data for a win</div>` : ''}
+              ${won.length ? `<div class="small y">Beaten with ${won.map(k => RUNNERS[k].name).join(', ')}</div>` : ''}</div>`;
+          }).join('')}</div>
+          <div class="btnrow" style="margin-top:10px"><button class="primary" data-act="newcampaign" ${campUnlocked(pick.camp) ? '' : 'disabled'}>Start campaign as ${RUNNERS[pick.runner].name}</button></div>
         </div>
         <div class="panel">
           <h2>Records</h2>
@@ -125,7 +138,7 @@ const UI = {
       const past = !isReach && run.pos && n.r <= run.pos.r && !here;
       const rad = n.type === 'boss' ? 30 : 19;
       circles += `<g class="mnode ${isReach ? 'reach' : ''} ${past ? 'past' : ''} ${here ? 'here' : ''}" ${isReach ? `data-node="${n.r},${n.c}"` : ''} style="color:${st.col}"
-        data-tip="${st.name}${n.type === 'boss' ? ': ' + ENCOUNTERS[run.layer].boss[0].map(k => ENEMIES[k].name).join(', ').replace('Hydra: Bite, Hydra: Guard, Hydra: Hex', 'The Hydra Proxy') : ''}">
+        data-tip="${st.name}${n.type === 'boss' ? ': ' + esc(bossLabel(layerBoss(run))) : ''}">
         <circle class="ring" cx="${x}" cy="${y}" r="${rad}" stroke="${st.col}"/>
         <text x="${x}" y="${y + (n.type === 'boss' ? 9 : 6)}" text-anchor="middle" font-size="${n.type === 'boss' ? 28 : 18}" fill="${st.col}">${st.g}</text>
         ${visited.has(`${n.r},${n.c}`) && !here ? `<circle cx="${x}" cy="${y}" r="5" fill="#00ff66"/>` : ''}</g>`;
@@ -135,8 +148,8 @@ const UI = {
         <div class="map-box" id="mapbox" style="max-height:calc(100vh - 150px);overflow-y:auto">
           <svg viewBox="0 0 ${W} ${H}">${lines}${circles}</svg></div>
         <div class="panel legend">
-          <h2>${LAYER_NAMES[run.layer]}</h2>
-          <div class="small dim" style="margin-bottom:8px">Layer ${run.layer + 1} of 3. Pick a glowing node. Climb to the boss at the top.</div>
+          <h2>${esc(layerName(run))}</h2>
+          <div class="small dim" style="margin-bottom:8px">Layer ${run.layer + 1} of ${layerCount(run)}. Pick a glowing node. Climb to the boss at the top: <b class="m">${esc(bossLabel(layerBoss(run)))}</b>.</div>
           ${Object.entries(NODE_STYLE).map(([k, s]) => `<div><span class="lg" style="color:${s.col}">${s.g}</span>${s.name}</div>`).join('')}
           <p class="small dim">Elites drop mods. Repairs heal or upgrade. Markets sell cards, mods, scripts and card removal.</p>
         </div>
@@ -153,6 +166,7 @@ const UI = {
       d: (n, multi) => (c ? num(previewDamage(run, n, multi ? null : target, multi), n) : `${n}`),
       b: n => `${n}`,
       heat: c ? c.heat : 0, played: c ? Math.max(0, c.playedTurn) : 0, links: c ? c.linksTurn : 0,
+      fw: c ? c.fw : 0, drones: c ? c.st.drones || 0 : 0, incoming: c ? incomingAtk(run) : 0,
     };
   },
   cardHTML(inst, o = {}) {
@@ -163,7 +177,7 @@ const UI = {
     const kws = new Set();
     const linkNow = o.combat && run.combat && wouldLink(run, inst);   // "Link" only lights up when this card would Link now.
     text = text.replace(/\b(Link|Hot|Purge|Cache|Install|Prism|Unplayable)\b/g, (w) => { kws.add(w); return `<b class="kw ${w === 'Hot' ? 'hot' : ''} ${w === 'Link' ? (linkNow ? 'link on' : 'link') : ''}">${w}</b>`; });
-    for (const st of ['Exposed', 'Glitched', 'Corrode', 'Boost', 'Jam', 'Firewall', 'Heat', 'Cycle']) if (text.includes(st)) kws.add(st);
+    for (const st of ['Exposed', 'Glitched', 'Corrode', 'Boost', 'Jam', 'Firewall', 'Heat', 'Cycle', 'Drone', 'Spikes']) if (text.includes(st)) kws.add(st);
     const tip = [o.tip, ...[...kws].map(k => KEYWORDS[k]).filter(Boolean)].filter(Boolean).join('\n');
     const scr = inst.color && inst.color !== d.c ? ' (scrambled)' : '';
     return `<div class="card ${col} ${inst.up ? 'up' : ''} ${o.cls || ''}" ${o.attrs || ''} ${tip ? `data-tip="${esc(tip)}"` : ''}>
@@ -207,7 +221,7 @@ const UI = {
     $('#screen').innerHTML = `
       <div class="combat">
         <div class="foes">${foesHTML}</div>
-        <div class="chainbar">${lc ? `Chain: <b style="color:${{ M: '#ff00ff', C: '#00ffff', Y: '#ffe600', P: '#ffffff' }[lc]}">${COLOR_NAME[lc]}</b> · play ${lc === 'P' ? 'any colour' : COLOR_NAME[lc] + ' or Prism'} to Link · Links this turn: <b class="g">${c.linksTurn}</b>` : c.playedTurn === 0 && modFlag(run, 'firstLinks') ? `<b class="g">Prism Shard</b>: the first card you play this turn Links.` : `<span class="dim">Play two cards of the same colour in a row to Link.</span>`}</div>
+        <div class="chainbar">${powerFlag(c, 'allLink') ? `<b class="g">Perfect Chain</b>: every card you play Links. Links this turn: <b class="g">${c.linksTurn}</b>` : c.forceLink > 0 ? `<b class="g">Forced Link</b>: your next ${c.forceLink > 1 ? c.forceLink + ' cards Link' : 'card Links'}, whatever its colour.` : lc ? `Chain: <b style="color:${{ M: '#ff00ff', C: '#00ffff', Y: '#ffe600', P: '#ffffff' }[lc]}">${COLOR_NAME[lc]}</b> · play ${lc === 'P' ? 'any colour' : COLOR_NAME[lc] + ' or Prism'} to Link · Links this turn: <b class="g">${c.linksTurn}</b>` : c.playedTurn === 0 && modFlag(run, 'firstLinks') ? `<b class="g">Prism Shard</b>: the first card you play this turn Links.` : `<span class="dim">Play two cards of the same colour in a row to Link.</span>`}</div>
         <div class="pzone">
           <div class="pstat" id="pstat">
             <div class="row"><b>${RUNNERS[run.runner].name}</b>${psts ? `<span class="statuses" style="margin:0">${psts}</span>` : ''}</div>
@@ -353,9 +367,9 @@ const UI = {
     const title = { fight: 'Signal clear', elite: 'Elite down', boss: 'Boss down', cache: 'Data cache' }[rw.kind];
     $('#screen').innerHTML = `<div class="center-col">
       <h2>${title}</h2>
-      ${rw.kind === 'boss' ? `<div class="small">You heal 75% of your missing Integrity as you descend to ${run.layer < 2 ? LAYER_NAMES[run.layer + 1] : 'the surface'}.</div>` : ''}
+      ${rw.kind === 'boss' ? `<div class="small">You heal 75% of your missing Integrity as you descend to ${run.layer < layerCount(run) - 1 ? esc(layerName(run, run.layer + 1)) : 'the surface'}.</div>` : ''}
       ${items.join('')}
-      <div class="btnrow" style="justify-content:flex-end"><button class="primary" data-act="leavereward">${rw.kind === 'boss' ? (run.layer >= 2 ? 'Finish the run' : 'Descend') : 'Continue'}</button></div></div>`;
+      <div class="btnrow" style="justify-content:flex-end"><button class="primary" data-act="leavereward">${rw.kind === 'boss' ? (run.layer >= layerCount(run) - 1 ? (run.camp != null ? 'Finish the campaign' : 'Finish the run') : 'Descend') : 'Continue'}</button></div></div>`;
   },
   takeReward(what) {
     const run = S.run, rw = run.reward; rw.taken = rw.taken || {};
@@ -412,6 +426,39 @@ const UI = {
     });
   },
 
+  // ---------- Campaign deck building ----------
+  renderDraft() {
+    const run = S.run, d = run.draft, cp = CAMPAIGNS[run.camp];
+    const budget = draftBudget(run), spent = draftSpent(run), deck = draftDeck(run);
+    const filters = [['all', 'All'], ['mine', RUNNERS[run.runner].name], ['M', 'Magenta'], ['C', 'Cyan'], ['Y', 'Yellow'], ['P', 'Prism']];
+    const pool = draftPool(run).filter(c => d.filter === 'all' || (d.filter === 'mine' ? c.tag === run.runner : c.c === d.filter));
+    const grid = pool.map(c => {
+      const why = draftBlock(run, c.key), have = d.picks.filter(k => k === c.key).length;
+      return `<div class="shop-item draftitem ${why ? 'full' : ''}">${UI.cardHTML({ key: c.key, up: false }, { cls: 'mini', attrs: `data-dadd="${c.key}"`, tip: why ? '✕ ' + why : 'Click to add' })}
+        <span class="price">${DRAFT_COST[c.r]} BP${have ? ` · ×${have}` : ''}</span></div>`;
+    }).join('');
+    const tipOf = k => esc(CARDS[k].name + '\n' + CARDS[k].text(false, UI.fmt()).replace(/<[^>]+>/g, ''));
+    const row = (k, extra) => `<div class="drow ${CARDS[k].c}" data-tip="${tipOf(k)}" ${extra || ''}><span class="dname">${esc(CARDS[k].name)}</span>`;
+    const core = CORE_DECK[run.runner].map(k => `${row(k)}<span class="dim small">core</span></div>`).join('');
+    const basics = ['strike', 'guard'].map(k => `${row(k)}<span class="small">+${d.basics[k]}</span>
+      <button class="tiny" data-dbasic="${k},-1" ${d.basics[k] ? '' : 'disabled'}>−</button><button class="tiny" data-dbasic="${k},1" ${d.basics[k] < DRAFT_BASICS ? '' : 'disabled'}>+</button></div>`).join('');
+    const picks = d.picks.map((k, i) => `${row(k, `data-ddel="${i}"`)}<span class="small dim">${DRAFT_COST[CARDS[k].r]} BP ✕</span></div>`).join('');
+    $('#screen').innerHTML = `<div class="draft">
+      <div class="panel dpool">
+        <div class="btnrow" style="justify-content:space-between"><h2 style="margin:0">${esc(cp.name)}: build your deck</h2>
+          <span>Budget <b class="${spent >= budget ? 'bad' : 'y'}">${budget - spent}</b> / ${budget} BP</span></div>
+        <div class="small dim">Common ${DRAFT_COST.common} · Uncommon ${DRAFT_COST.uncommon} · Rare ${DRAFT_COST.rare} build points. Up to ${DRAFT_COPIES} of each card and ${DRAFT_RARES} rares. Unspent points become ${DRAFT_CREDIT} credits each.</div>
+        <div class="btnrow filters" style="margin:10px 0">${filters.map(([k, n]) => `<button class="${d.filter === k ? 'sel' : ''}" data-dfilter="${k}">${n}</button>`).join('')}</div>
+        <div class="draftgrid">${grid || '<span class="dim">No cards here.</span>'}</div>
+      </div>
+      <div class="panel ddeck">
+        <h3 style="margin-top:0">Your deck <b class="${deck.length < DRAFT_MIN ? 'bad' : 'g'}">${deck.length}</b> <span class="dim small">(min ${DRAFT_MIN})</span></h3>
+        <div class="small dim">${RUNNERS[run.runner].name} · ${run.maxHp} Integrity · ${esc(MODS[RUNNERS[run.runner].mod].name)}</div>
+        <div class="dlist">${core}${basics}${picks || '<div class="small dim" style="margin:8px 0">Pick cards on the left. Click a pick here to take it back.</div>'}</div>
+        <div class="btnrow" style="justify-content:flex-end;margin-top:12px"><button class="primary" data-act="draftdone" ${deck.length < DRAFT_MIN ? 'disabled' : ''}>Jack in</button></div>
+      </div></div>`;
+  },
+
   // ---------- Repair ----------
   renderRepair() {
     const run = S.run;
@@ -449,14 +496,14 @@ const UI = {
   renderOver() {
     const L = S.last;
     $('#screen').innerHTML = `<div class="center-col">
-      <div class="logo" style="font-size:40px;color:${L.win ? '#00ff66' : '#ff3366'};text-shadow:0 0 18px ${L.win ? '#00ff66' : '#ff3366'}">${L.win ? 'STATIC PURGED' : 'FLATLINED'}</div>
+      <div class="logo" style="font-size:40px;color:${L.win ? '#00ff66' : '#ff3366'};text-shadow:0 0 18px ${L.win ? '#00ff66' : '#ff3366'}">${L.win ? (L.camp != null ? 'CAMPAIGN COMPLETE' : 'STATIC PURGED') : 'FLATLINED'}</div>
       <div class="panel">
-        <div>${RUNNERS[L.runner].name} · Threat ${L.threat} · reached floor <b class="c">${L.floor}</b>${L.killedBy && !L.win ? ` · taken down by <b class="bad">${esc(L.killedBy)}</b>` : ''}</div>
+        <div>${RUNNERS[L.runner].name} · ${L.camp != null ? 'Campaign: ' + esc(CAMPAIGNS[L.camp].name) : 'Threat ' + L.threat} · reached floor <b class="c">${L.floor}</b>${L.killedBy && !L.win ? ` · taken down by <b class="bad">${esc(L.killedBy)}</b>` : ''}</div>
         <div style="margin-top:8px">Kills <b>${L.stats.kills}</b> · Elites <b class="y">${L.stats.elites}</b> · Bosses <b class="m">${L.stats.bosses}</b> · Deck ${L.deck} cards</div>
         <div style="margin-top:8px">Mods: ${L.mods.map(k => `<span class="modchip" data-tip="${esc(MODS[k].name + '\n' + MODS[k].text)}">${MODS[k].glyph}</span>`).join(' ')}</div>
         <h3 style="margin-top:14px">+${L.earned} Data <span class="dim">(total ${S.meta.data})</span></h3>
         ${L.newUnlocks.length ? `<div class="unlocks">${L.newUnlocks.map(n => `<div class="y">★ Unlocked: <b>${esc(n)}</b></div>`).join('')}</div>` : ''}
-        ${L.win && S.meta.threat[L.runner] > L.threat ? `<div class="m" style="margin-top:6px">★ Threat ${S.meta.threat[L.runner]} unlocked for ${RUNNERS[L.runner].name}</div>` : ''}
+        ${L.win && L.camp == null && S.meta.threat[L.runner] > L.threat ? `<div class="m" style="margin-top:6px">★ Threat ${S.meta.threat[L.runner]} unlocked for ${RUNNERS[L.runner].name}</div>` : ''}
       </div>
       <div class="btnrow" style="justify-content:flex-end"><button class="primary" data-act="totitle">Back to title</button></div></div>`;
   },
@@ -518,10 +565,11 @@ const UI = {
         Magenta = attack, Cyan = defence and control, Yellow = Heat and power, Prism links with anything. Cards that would Link are tagged LINK.</p>
       <p><b class="y">Heat</b>: Overclock [O] for +1 Cycle and +3 Heat. Cards with <b>Hot</b> get a bonus at 5+ Heat.
         Heat cools by 2 each turn. Hit 10 and you <b class="bad">Meltdown</b>: lose 8 Integrity and gain a Burnout.</p>
-      <p>Status: <b class="m">Exposed</b> takes +50% attack damage · <b class="c">Glitched</b> deals −25% · <b class="g">Corrode</b> loses that much each turn, then fades · <b class="y">Boost</b> +1 damage per hit.</p>
+      <p>Status: <b class="m">Exposed</b> takes +50% attack damage · <b class="c">Glitched</b> deals −25% · <b class="g">Corrode</b> loses that much each turn, then fades · <b class="y">Boost</b> +1 damage per hit · <b class="y">Drones</b> each hit a random enemy for 3 at the end of your turn.</p>
+      <p><b class="y">Campaigns</b> unlock with your first win: longer runs (4–5 Layers) where you build your starting deck from a budget.</p>
       <p><b class="c">Keyboard</b>: arrows (or Tab) move, Enter or Space selects, Esc backs out. Combat: arrows cycle your hand, 1–9 play a card, then 1–5 or arrows pick a target · E end turn · O overclock · Z/X/V scripts · A draw pile · S discard · D deck · M menu. Elsewhere, 1–9 pick a choice and C continues.</p>
       <p>Climb three Layers. Pick your path on the map: elites are dangerous but drop mods. Win or lose, you earn Data that unlocks new cards, a new runner and harder Threat levels.</p>
-      <p class="dim">Keys: 1–9 pick a card · then click an enemy (or 1–5) to target · E end turn · O overclock · Esc cancel.</p></div>` });
+</div>` });
   },
   async menu() {
     const run = S.run;
@@ -577,7 +625,7 @@ const UI = {
   // ---------- Input ----------
   init() {
     document.addEventListener('click', async ev => {
-      const t = ev.target.closest('[data-act],[data-hand],[data-uid],[data-script],[data-node],[data-runner],[data-threat],[data-rw],[data-rwcard],[data-bossmod],[data-buy],[data-repair],[data-choice],[data-pick],[data-pile]');
+      const t = ev.target.closest('[data-act],[data-hand],[data-uid],[data-script],[data-node],[data-runner],[data-threat],[data-rw],[data-rwcard],[data-bossmod],[data-buy],[data-repair],[data-choice],[data-pick],[data-pile],[data-campaign],[data-dadd],[data-ddel],[data-dbasic],[data-dfilter]');
       if (!t) { if (UI.sel) { UI.sel = null; UI.render(); } return; }
       const run = S.run, ds = t.dataset;
       if (ds.act) return UI.onAct(ds.act);
@@ -587,6 +635,11 @@ const UI = {
       if (ds.node) { const [r, c] = ds.node.split(',').map(Number); return UI.act(() => enterNode(run, r, c)); }
       if (ds.runner) { if (runnerUnlocked(ds.runner)) { UI.pickup.runner = ds.runner; UI.render(); } return; }
       if (ds.threat !== undefined) { UI.pickup.threat = +ds.threat; return UI.render(); }
+      if (ds.campaign !== undefined) { if (campUnlocked(+ds.campaign)) { UI.pickup.camp = +ds.campaign; UI.render(); } return; }
+      if (ds.dadd) { const why = draftBlock(run, ds.dadd); if (why) { UI.toast(why); return; } return UI.act(() => draftAdd(run, ds.dadd)); }
+      if (ds.ddel !== undefined) return UI.act(() => draftRemove(run, +ds.ddel));
+      if (ds.dbasic) { const [k, n] = ds.dbasic.split(','); return UI.act(() => draftBasic(run, k, +n)); }
+      if (ds.dfilter) return UI.act(() => { run.draft.filter = ds.dfilter; });
       if (ds.rw) return UI.takeReward(ds.rw);
       if (ds.rwcard) { const [si, ci] = ds.rwcard.split(',').map(Number); const cc = run.reward.cards[si][ci];
         return UI.act(() => { gainCard(run, cc.key, cc.up); run.reward.taken = run.reward.taken || {}; run.reward.taken['cards' + si] = true; }); }
@@ -625,6 +678,20 @@ const UI = {
       if (S.meta.runs === 0 && !S.meta.seenHelp) { S.meta.seenHelp = true; Save.write(); UI.howTo(); }
       return;
     }
+    if (a === 'newcampaign') {
+      if (!campUnlocked(UI.pickup.camp)) return;
+      if (run && !await UI.ask({ title: 'Start a campaign?', body: 'Your current run will be abandoned.', ok: 'Start campaign', danger: true })) return;
+      if (run) { run.killedBy = 'Abandoned'; endRun(run, false); }
+      newRun(UI.pickup.runner, 0, null, UI.pickup.camp);
+      UI.toTitle = false; UI.showLast = false; Save.write(); UI.render(); UI.flushFx();
+      return;
+    }
+    if (a === 'draftdone') {
+      const n = draftDeck(run).length, left = draftBudget(run) - draftSpent(run);
+      if (n < DRAFT_MIN) { UI.toast(`Your deck needs at least ${DRAFT_MIN} cards (add picks or basics).`); return; }
+      if (!await UI.ask({ title: 'Jack in with this deck?', body: `<p>${n} cards.${left ? ` Your ${left} unspent build points become <b class="y">${left * DRAFT_CREDIT} credits</b>.` : ''}</p><p class="dim">You can't change the deck after this, except through the usual rewards and markets.</p>`, ok: 'Jack in' })) return;
+      return UI.act(() => draftDone(run));
+    }
     if (a === 'howto') return UI.howTo();
     if (a === 'wipe') { if (await UI.ask({ title: 'Wipe save?', body: 'Deletes your Data, unlocks, records and any run in progress. This cannot be undone.', ok: 'Wipe everything', danger: true })) { Save.wipe(); UI.render(); } return; }
     if (a === 'deck') return UI.openDeck(run.deck, 'Your deck');
@@ -655,6 +722,8 @@ const KEYWORDS = {
   Firewall: 'Firewall: absorbs damage. Yours clears at the start of your turn.',
   Heat: 'Heat: at 10 you Meltdown (lose 8 Integrity, gain a Burnout). Cools by 2 each turn.',
   Cycle: 'Cycles: the energy you spend to play cards.',
+  Drone: `Drones: at the end of your turn, each Drone deals ${DRONE_DMG} damage to a random enemy (ignores Boost). Max ${MAX_DRONES}.`,
+  Spikes: 'Spikes: attackers take this much damage per hit.',
 };
 
 // The LINK tag marks only cards with their own "Link:" bonus. Mods and Installs that reward every Link
@@ -674,6 +743,14 @@ Object.assign(FOE_TIPS, {
   hydrahex: 'A dead head reboots at half Integrity after 3 turns, unless all three heads are down.',
   furnace: 'Pumps Heat into you. Watch for Meltdown.', null: 'Strips your Firewall.',
   static: 'Grows 1 Boost stronger every turn. At half Integrity it scrambles your card colours.',
+  scrubber: 'Cleans off its own Corrode, Exposed and Glitched.', throttler: 'Drains your Cycles for next turn.',
+  sapper: 'Plants Burnouts in your deck and pumps Heat into you.', gatekeeper: 'Grows Spikes over the fight: every hit you land on it costs you.',
+  bouncer: 'Spikes 2: you take 2 damage per hit you land on it.', tollgate: 'Steals credits (kill it to get them back) and drains your Cycles.',
+  broker: 'Steals credits and hires Nanites. Kill it to get the credits back.', echo: 'Phases out and cleans its debuffs.',
+  seraph: 'Shields its allies and cleans their debuffs.', overseer: 'Summons Watchers. At half Integrity it scrambles your card colours.',
+  vaultguard: 'Its EMP destroys your Drones.', phantom: 'Cleans its debuffs and drains your Cycles.', blackwall: 'Spikes 3, huge Firewall, strips yours.',
+  archon: 'Drains your Cycles. Cleans its debuffs.', zero: 'Summons Null Bytes, EMPs your Drones. At half Integrity it scrambles your card colours.',
+  mother: 'Summons swarms of Broodlings. Kill them fast or they overwhelm you.',
 });
 
 // The title screen can be shown while a run exists.

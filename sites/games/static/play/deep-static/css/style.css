@@ -259,3 +259,29 @@ kbd.key.corner.big { font-size: 14px; padding: 2px 7px; }
 kbd.key.under { position: absolute; bottom: -10px; left: 50%; transform: translateX(-50%); margin: 0; z-index: 2; }
 .mkey { pointer-events: none; }
 .modcard { position: relative; }
+
+/* ---------- v2: new intents, campaigns, deck building ---------- */
+.intent.drain, .intent.emp { color: var(--magenta); border-color: var(--magenta); }
+.intent.cleanse, .intent.spikes { color: var(--cyan); border-color: var(--cyan); }
+.runners { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.camps { display: grid; gap: 10px; margin: 10px 0 4px; }
+.camp { border: 3px solid rgba(255, 230, 0, 0.3); padding: 10px 12px; cursor: pointer; background: var(--panel-2); }
+.camp:hover { border-color: var(--yellow); box-shadow: var(--glow-y); }
+.camp.sel { border-color: var(--magenta); box-shadow: var(--glow-m); }
+.camp.locked { opacity: 0.4; cursor: not-allowed; }
+.camp .rn { font-size: 16px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--yellow); }
+.draft { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+.ddeck { position: sticky; top: 8px; max-height: calc(100vh - 110px); display: flex; flex-direction: column; }
+.dlist { overflow-y: auto; flex: 1; margin-top: 8px; }
+.drow { display: flex; align-items: center; gap: 6px; padding: 3px 6px; margin: 2px 0; border-left: 4px solid #8888aa; background: var(--panel-2); font-size: 13px; }
+.drow.M { border-left-color: var(--magenta); } .drow.C { border-left-color: var(--cyan); } .drow.Y { border-left-color: var(--yellow); }
+.drow.P { border-left-color: #fff; } .drow .dname { flex: 1; }
+.drow[data-ddel] { cursor: pointer; } .drow[data-ddel]:hover { background: #1a0a1a; }
+button.tiny { padding: 0 7px; font-size: 13px; min-width: 24px; }
+.filters button { padding: 3px 10px; font-size: 12px; }
+.filters button.sel { background: var(--cyan); color: var(--bg); }
+.draftgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 22px 10px; padding-top: 14px; max-height: calc(100vh - 260px); overflow-y: auto; }
+.draftgrid .card.mini { cursor: pointer; }
+.draftgrid .card.mini:hover { box-shadow: 0 0 14px var(--green); }
+.draftitem.full { opacity: 0.35; }
+@media (max-width: 900px) { .draft { grid-template-columns: 1fr; } .ddeck { position: static; max-height: none; } }

@@ -3,7 +3,7 @@
 // moving the mouse hides it again. Focus is remembered by an element's identity, so it survives re-renders.
 const Keys = {
   on: false, cur: null, ret: null, lastFoe: null, lastRect: null, scopeKey: '',
-  SEL: 'button, [data-hand], .foe, #pstat, [data-script], [data-node], [data-runner], [data-rwcard], [data-bossmod], [data-buy], [data-repair], [data-choice], [data-pick], .ogrid .card, .modchip',
+  SEL: 'button, [data-hand], .foe, #pstat, [data-script], [data-node], [data-runner], [data-rwcard], [data-bossmod], [data-buy], [data-repair], [data-choice], [data-pick], .ogrid .card, .modchip, [data-campaign], [data-dadd], [data-ddel], [data-dbasic], [data-dfilter]',
 
   dialogOpen() { return !$('#dialog').classList.contains('hidden'); },
   overlayOpen() { return !$('#overlay').classList.contains('hidden'); },
@@ -20,7 +20,7 @@ const Keys = {
     return els;
   },
   id(el) {
-    for (const a of ['hand', 'uid', 'script', 'node', 'runner', 'threat', 'rw', 'rwcard', 'bossmod', 'buy', 'repair', 'choice', 'pick', 'pile', 'act'])
+    for (const a of ['dadd', 'ddel', 'dbasic', 'dfilter', 'campaign', 'hand', 'uid', 'script', 'node', 'runner', 'threat', 'rw', 'rwcard', 'bossmod', 'buy', 'repair', 'choice', 'pick', 'pile', 'act'])
       if (el.dataset[a] !== undefined) return a + '=' + el.dataset[a];
     if (el.id) return '#' + el.id;
     const all = [...document.querySelectorAll(Keys.SEL)];
@@ -30,7 +30,7 @@ const Keys = {
   DEFAULT: {
     combat: '[data-hand]:not(.off), [data-hand], .endturn', map: '[data-node]', event: '[data-choice], [data-act="leaveevent"]',
     repair: '[data-repair]', reward: '.cardrow .card, [data-bossmod], [data-rw], .primary', market: '[data-buy]',
-    title: '.primary', over: '.primary', overlay: '[data-pick], .ogrid .card, button', dialog: '#mClose, #dlgYes',
+    title: '.primary', over: '.primary', draft: '[data-dadd]', overlay: '[data-pick], .ogrid .card, button', dialog: '#mClose, #dlgYes',
   },
   resolve(items) {
     const find = id => id && items.find(el => Keys.id(el) === id);
@@ -150,13 +150,14 @@ const Keys = {
       if (/^[0-9]$/.test(k)) { handled(); Keys.nth(+k); }
       else if (low === 'n') { handled(); Keys.clickSel('[data-act="newrun"]'); }
       else if (low === 'c') { handled(); Keys.clickSel('[data-act="continue"]'); }
+      else if (low === 'g') { handled(); Keys.clickSel('[data-act="newcampaign"]'); }
       else if (k === 'Escape' && UI.toTitle && run) { handled(); UI.onAct('continue'); }
       return;
     }
     if (!run) return;
     if (low === 'd') { handled(); return UI.onAct('deck'); }
     if (low === 'm') { handled(); return UI.menu(); }
-    if (low === 'c') { handled(); return Keys.clickSel('[data-act="leavereward"], [data-act="leavemarket"], [data-act="leaveevent"], [data-act="totitle"]'); }
+    if (low === 'c') { handled(); return Keys.clickSel('[data-act="leavereward"], [data-act="leavemarket"], [data-act="leaveevent"], [data-act="totitle"], [data-act="draftdone"]'); }
 
     if (scr === 'combat' && run.combat) {
       const c = run.combat;
@@ -202,9 +203,9 @@ Keys.label = () => {
   B(q('#hud [data-act="deck"]'), 'D'); B(q('#hud [data-act="menu"]'), 'M');
   $$('#hud .script').forEach((el, i) => { if (el.dataset.script !== undefined) B(el, 'ZXV'[i], 'mini'); });
   // Title.
-  B(q('[data-act="continue"]'), 'C'); B(q('[data-act="newrun"]'), 'N'); B(q('[data-act="howto"]'), 'H');
+  B(q('[data-act="continue"]'), 'C'); B(q('[data-act="newrun"]'), 'N'); B(q('[data-act="howto"]'), 'H'); B(q('[data-act="newcampaign"]'), 'G');
   // Continue / leave buttons.
-  B(q('[data-act="leavereward"], [data-act="leavemarket"], [data-act="leaveevent"], [data-act="totitle"]'), 'C');
+  B(q('[data-act="leavereward"], [data-act="leavemarket"], [data-act="leaveevent"], [data-act="totitle"], [data-act="draftdone"]'), 'C');
   // Combat.
   $$('#screen [data-hand]').slice(0, 9).forEach((el, i) => B(el, i + 1, 'under'));
   if (Keys.targeting()) $$('#screen .foe.targetable').slice(0, 9).forEach((el, i) => B(el, i + 1, 'corner big'));

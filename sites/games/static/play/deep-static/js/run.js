@@ -7,14 +7,39 @@ const FX = []; // visual events for the UI (floaters, shakes); the engine pushes
 const RUNNERS = {
   volt: { name: 'Volt', hp: 75, mod: 'heatsink', color: '#ffe600', desc: 'Runs hot. Big hits, Heat tricks, Overclock every turn and dodge the Meltdown.' },
   hex: { name: 'Hex', hp: 66, mod: 'bloom', color: '#00ff66', desc: 'Rots the grid. Corrode stacks, control and long Link chains.' },
+  aegis: { name: 'Aegis', hp: 72, mod: 'bulwark', color: '#00e5ff', desc: 'Holds the line. Firewall that lasts, Spikes, and hitting with your shields.' },
+  cipher: { name: 'Cipher', hp: 70, mod: 'cipherkey', color: '#ff00ff', desc: 'Breaks the code. Prism cards, forced Links and very long chains.' },
+  daemon: { name: 'Daemon', hp: 68, mod: 'hive', color: '#ff9f40', desc: 'Commands a swarm. Builds Drones that fire every turn, then spends them.' },
 };
 const UNLOCKS = [
   { at: 60, kind: 'pack', n: 1, name: 'Card pack I', desc: '8 new cards: Prism attacks, Rust Bite, Fission…' },
   { at: 140, kind: 'runner', key: 'hex', name: 'Runner: Hex', desc: 'A second runner built around Corrode.' },
+  { at: 190, kind: 'runner', key: 'aegis', pack: 5, name: 'Runner: Aegis', desc: 'Firewall and Spikes, plus 8 Aegis cards for the pool.' },
   { at: 230, kind: 'pack', n: 2, name: 'Card pack II', desc: '8 new cards: Cache cards, Overdrive, Omega Strike…' },
   { at: 330, kind: 'pack', n: 4, name: 'Mod pack', desc: '6 new mods: Ghost Key, Compiler, Neon Crown…' },
+  { at: 390, kind: 'runner', key: 'cipher', pack: 6, name: 'Runner: Cipher', desc: 'Prism and forced Links, plus 9 Cipher cards for the pool.' },
   { at: 450, kind: 'pack', n: 3, name: 'Card pack III', desc: '8 new cards: Kernel Panic, Bastion OS, Prism Storm…' },
+  { at: 520, kind: 'runner', key: 'daemon', pack: 7, name: 'Runner: Daemon', desc: 'Drones that fire every turn, plus 9 Daemon cards for the pool.' },
 ];
+// Campaigns: longer runs that start with a deck you build from a budget. Each unlocks by beating the one before;
+// the first unlocks with your first win. rules are read by the engine through campRule().
+const CAMPAIGNS = [
+  { key: 'blackout', name: 'Blackout', budget: 24, reward: 120,
+    desc: 'The full descent. Four Layers, past the Core and into the Deep Vault, where Zero waits.',
+    notes: ['4 Layers: Gridlands, Undercity Net, Core, Deep Vault.', 'Final boss: Zero.'],
+    layers: [{ enc: 0 }, { enc: 1 }, { enc: 2 }, { enc: 3, boss: ['zero'] }], rules: {} },
+  { key: 'ghost', name: 'Ghost Signal', budget: 26, reward: 170,
+    desc: 'Something is breeding in the Vault. The grid is busier and its elites hit harder.',
+    notes: ['4 Layers. Final boss: the Mother Hive.', 'Enemies have 10% more Integrity.', 'Elites are twice as common, start with 1 Boost and drop an extra card.'],
+    layers: [{ enc: 0 }, { enc: 1 }, { enc: 2 }, { enc: 3, boss: ['mother'] }], rules: { hp: 1.1, eliteBoost: 1, eliteW: 2, eliteCards: 1 } },
+  { key: 'zerohour', name: 'Zero Hour', budget: 30, reward: 250,
+    desc: 'Five Layers. The Hive, then a Vault beneath the Vault, and Zero at the bottom of it.',
+    notes: ['5 Layers. Bosses: the Mother Hive, then Zero.', 'Enemies have 15% more Integrity.', 'Repair heals 20% instead of 30%.', 'You start with a free common mod.'],
+    layers: [{ enc: 0 }, { enc: 1 }, { enc: 2 }, { enc: 3, boss: ['mother'] }, { enc: 3, name: 'Zero Point', hp: 1.3, boss: ['zero'] }],
+    rules: { hp: 1.15, repair20: true, freeMod: true } },
+];
+const DRAFT_COST = { common: 2, uncommon: 3, rare: 5 };
+const DRAFT_MIN = 10, DRAFT_COPIES = 2, DRAFT_RARES = 3, DRAFT_BASICS = 4, DRAFT_CREDIT = 8;
 const THREATS = [
   '', 'Elites have 15% more Integrity.', 'Normal enemies have 10% more Integrity.', 'Bosses hit 10% harder.',
   'You start with 10% less max Integrity.', 'Repair heals 20% instead of 30%.', 'You start with a Burnout in your deck.',
@@ -41,12 +66,20 @@ const R = () => makeRng(S.run);
 
 // ---------- Save / meta ----------
 function newMeta() {
-  return { v: 1, data: 0, runs: 0, wins: 0, bestFloor: 0, threat: { volt: 0, hex: 0 }, beaten: { volt: -1, hex: -1 }, seenUnlocks: 0 };
+  return migrateMeta({ v: 2, data: 0, runs: 0, wins: 0, bestFloor: 0, threat: {}, beaten: {}, seenUnlocks: 0 });
+}
+// Older saves only knew Volt and Hex and had no campaigns. Fill in what's missing; never drop anything.
+function migrateMeta(m) {
+  m.threat = m.threat || {}; m.beaten = m.beaten || {};
+  for (const k of Object.keys(RUNNERS)) { if (m.threat[k] == null) m.threat[k] = 0; if (m.beaten[k] == null) m.beaten[k] = -1; }
+  m.camps = m.camps || { done: [], won: {} };
+  m.v = 2;
+  return m;
 }
 const Save = {
   load() {
     try { const d = JSON.parse(localStorage.getItem(SAVE_KEY)); if (d && d.meta) Object.assign(S, d); } catch (e) { console.warn('save unreadable', e); }
-    if (!S.meta) S.meta = newMeta();
+    if (!S.meta) S.meta = newMeta(); else migrateMeta(S.meta);
   },
   write() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ meta: S.meta, run: S.run, last: S.last })); } catch (e) { console.warn('save failed', e); } },
   wipe() { localStorage.removeItem(SAVE_KEY); S.meta = newMeta(); S.run = null; S.last = null; },
@@ -54,14 +87,24 @@ const Save = {
 const unlocked = () => UNLOCKS.filter(u => S.meta.data >= u.at);
 const nextUnlock = () => UNLOCKS.find(u => S.meta.data < u.at);
 const runnerUnlocked = key => key === 'volt' || unlocked().some(u => u.kind === 'runner' && u.key === key);
-const packsUnlocked = () => [0, ...unlocked().filter(u => u.kind === 'pack').map(u => u.n)];
+const packsUnlocked = () => [0, ...unlocked().filter(u => u.kind === 'pack' || u.pack).map(u => u.n || u.pack)];
+const campUnlocked = i => i === 0 ? S.meta.wins > 0 : !!S.meta.camps.done[i - 1];
+function campRule(run, name) { return run.camp != null ? CAMPAIGNS[run.camp].rules[name] || 0 : 0; }
+
+// ---------- Layers ----------
+// A normal run is three Layers (ENCOUNTERS 0–2). A campaign lists its own: { enc, name?, hp?, boss? }.
+function layerCount(run) { return run.layers ? run.layers.length : 3; }
+function layerSpec(run, i = run.layer) { return run.layers ? run.layers[i] : { enc: i }; }
+function layerName(run, i = run.layer) { const sp = layerSpec(run, i); return sp.name || LAYER_NAMES[sp.enc]; }
+function layerEnc(run) { return ENCOUNTERS[layerSpec(run).enc]; }
+function layerBoss(run) { return run.map.boss || layerEnc(run).boss[0]; }
 
 // ---------- Mod flags ----------
 function modFlag(run, name) { let n = 0; for (const k of run.mods) { const f = MODS[k].flags; if (f && f[name]) n += f[name] === true ? 1 : f[name]; } return n; }
 function hasMod(run, key) { return run.mods.includes(key); }
 
 // ---------- Run lifecycle ----------
-function newRun(runner, threat, seed) {
+function newRun(runner, threat, seed, camp = null) {
   seed = seed == null ? (Math.random() * 2 ** 31) | 0 : seed;
   const rd = RUNNERS[runner];
   const run = {
@@ -73,12 +116,45 @@ function newRun(runner, threat, seed) {
     packs: packsUnlocked(), stats: { floor: 0, elites: 0, bosses: 0, kills: 0 }, startedAt: Date.now(),
   };
   run.hp = run.maxHp;
+  if (camp != null) { run.camp = camp; run.layers = CAMPAIGNS[camp].layers.map(l => ({ ...l })); }
   S.run = run;
   for (const k of STARTERS[runner]) gainCard(run, k, false, true);
   if (threat >= 6) gainCard(run, 'burnout', false, true);
   gainMod(run, rd.mod);
   run.map = genMap(run);
+  if (camp != null) { run.screen = 'draft'; run.draft = { picks: [], basics: { strike: 0, guard: 0 }, filter: 'all' }; }
   return run;
+}
+
+// ---------- Campaign deck building ----------
+function draftBudget(run) { return CAMPAIGNS[run.camp].budget; }
+function draftSpent(run) { return run.draft.picks.reduce((n, k) => n + DRAFT_COST[CARDS[k].r], 0); }
+function draftPool(run) {
+  return Object.values(CARDS).filter(c => DRAFT_COST[c.r] && run.packs.includes(c.pack))
+    .sort((a, b) => 'MCYPW'.indexOf(a.c) - 'MCYPW'.indexOf(b.c) || DRAFT_COST[a.r] - DRAFT_COST[b.r] || a.name.localeCompare(b.name));
+}
+function draftDeck(run) { const d = run.draft; return [...CORE_DECK[run.runner], ...Array(d.basics.strike).fill('strike'), ...Array(d.basics.guard).fill('guard'), ...d.picks]; }
+// Why a card can't be added right now, or null.
+function draftBlock(run, key) {
+  const d = run.draft, c = CARDS[key];
+  if (d.picks.filter(k => k === key).length >= DRAFT_COPIES) return `Max ${DRAFT_COPIES} copies`;
+  if (c.r === 'rare' && d.picks.filter(k => CARDS[k].r === 'rare').length >= DRAFT_RARES) return `Max ${DRAFT_RARES} rares`;
+  if (draftSpent(run) + DRAFT_COST[c.r] > draftBudget(run)) return 'Over budget';
+  return null;
+}
+function draftAdd(run, key) { if (!draftBlock(run, key)) run.draft.picks.push(key); }
+function draftRemove(run, i) { run.draft.picks.splice(i, 1); }
+function draftBasic(run, key, n) { const b = run.draft.basics; b[key] = Math.max(0, Math.min(DRAFT_BASICS, b[key] + n)); }
+function draftDone(run) {
+  if (draftDeck(run).length < DRAFT_MIN) return false;
+  const left = draftBudget(run) - draftSpent(run);
+  run.deck = [];
+  for (const k of draftDeck(run)) gainCard(run, k, false, true);
+  if (run.threat >= 6) gainCard(run, 'burnout', false, true);
+  run.credits += left * DRAFT_CREDIT;
+  if (campRule(run, 'freeMod')) gainMod(run, randomMod(run, 'common'));
+  run.draft = null; run.screen = 'map';
+  return true;
 }
 function floorNo(run) { return run.layer * FLOORS + (run.pos ? run.pos.r + 1 : 0); }
 
@@ -113,9 +189,8 @@ function cardPool(run, rarity) {
 }
 function randomCard(run, rarity, exclude = []) {
   const rng = makeRng(run);
-  const other = run.runner === 'volt' ? 'hex' : 'volt';
   const pool = cardPool(run, rarity).filter(c => !exclude.includes(c.key));
-  return rng.weighted(pool.map(c => [c.key, c.tag === run.runner ? 1.6 : c.tag === other ? 0.45 : 1])) || 'strike';
+  return rng.weighted(pool.map(c => [c.key, c.tag === run.runner ? 1.6 : c.tag ? 0.45 : 1])) || 'strike';
 }
 function rollRarity(run, kind) {
   const rng = makeRng(run);
@@ -133,7 +208,7 @@ function cardChoices(run, kind) {
   const rng = makeRng(run);
   for (let i = 0; i < n; i++) {
     const key = randomCard(run, rollRarity(run, kind), out.map(o => o.key));
-    const upChance = kind === 'boss' ? 0 : [0, 0.12, 0.25][run.layer];
+    const upChance = kind === 'boss' ? 0 : [0, 0.12, 0.25, 0.3][run.layer] || 0.35;
     out.push({ key, up: rng.chance(upChance) });
   }
   return out;
@@ -177,6 +252,7 @@ function genMap(run) {
   }
   const boss = node(FLOORS - 1, 3);
   boss.type = 'boss';
+  const sp = layerSpec(run);
   for (const n of nodes[FLOORS - 2]) if (n) n.next = [3];
   // Types, assigned top-down so we can look at parents.
   const parents = (r, c) => (r ? nodes[r - 1].filter(p => p && p.next.includes(c)) : []);
@@ -188,14 +264,14 @@ function genMap(run) {
     const ps = parents(r, n.c).map(p => p.type);
     for (let tries = 0; tries < 12; tries++) {
       const t = rng.weighted([
-        ['fight', r < 3 ? 60 : 45], ['event', 22], ['elite', r >= 4 ? 12 : 0],
+        ['fight', r < 3 ? 60 : 45], ['event', 22], ['elite', r >= 4 ? 12 * (campRule(run, 'eliteW') || 1) : 0],
         ['repair', r >= 5 && r !== FLOORS - 3 ? 12 : 0], ['market', r >= 3 ? 9 : 0],
       ]);
       n.type = t;
       if (!(['elite', 'repair', 'market'].includes(t) && ps.includes(t))) break;
     }
   }
-  return { nodes };
+  return { nodes, boss: sp.boss || rng.pick(ENCOUNTERS[sp.enc].boss) };
 }
 function mapNode(run, r, c) { return run.map.nodes[r] && run.map.nodes[r][c]; }
 function reachable(run) {
@@ -209,7 +285,7 @@ function enterNode(run, r, c) {
   const n = mapNode(run, r, c);
   run.pos = { r, c }; (run.path = run.path || []).push({ layer: run.layer, r, c }); run.stats.floor = Math.max(run.stats.floor, floorNo(run));
   const rng = makeRng(run);
-  const enc = ENCOUNTERS[run.layer];
+  const enc = layerEnc(run);
   if (n.type === 'fight') {
     const list = run.fights < 3 ? enc.easy : enc.hard;
     let pick; do { pick = rng.pick(list); } while (list.length > 1 && JSON.stringify(pick) === run.lastEnc);
@@ -220,7 +296,7 @@ function enterNode(run, r, c) {
     run.lastElite = JSON.stringify(pick);
     startCombat(run, 'elite', pick);
   } else if (n.type === 'boss') {
-    startCombat(run, 'boss', enc.boss[0]);
+    startCombat(run, 'boss', layerBoss(run));
   } else if (n.type === 'event') {
     const seen = run.seenEvents || (run.seenEvents = []);
     let pool = EVENTS.filter(e => !seen.includes(e.key));
@@ -246,7 +322,8 @@ function makeReward(run, kind) {
   if (kind === 'elite') rw.credits = rng.int(26, 36);
   if (kind === 'boss') rw.credits = rng.int(70, 90);
   rw.cards.push(cardChoices(run, kind));
-  if (kind === 'elite') { rw.mod = randomMod(run); for (let i = 0; i < modFlag(run, 'eliteCards'); i++) rw.cards.push(cardChoices(run, 'elite')); }
+  if (run.bounty) { rw.credits += run.bounty; run.bounty = 0; }
+  if (kind === 'elite') { rw.mod = randomMod(run); for (let i = 0; i < modFlag(run, 'eliteCards') + campRule(run, 'eliteCards'); i++) rw.cards.push(cardChoices(run, 'elite')); }
   if (kind === 'boss') {
     const pool = rng.shuffle(modPool(run, 'boss'));
     rw.bossMods = pool.slice(0, 3).map(m => m.key);
@@ -259,7 +336,7 @@ function leaveReward(run) {
   const rw = run.reward;
   run.reward = null;
   if (rw && rw.kind === 'boss') {
-    if (run.layer >= 2) return endRun(run, true);
+    if (run.layer >= layerCount(run) - 1) return endRun(run, true);
     run.layer++; run.fights = 0; run.lastEnc = null; run.lastElite = null;
     run.map = genMap(run); run.pos = null;
     healRun(run, Math.round((run.maxHp - run.hp) * 0.75));
@@ -327,15 +404,16 @@ function canOp(op, c) {
 }
 
 // ---------- Repair ----------
+function repairPct(run) { return run.threat >= 5 || campRule(run, 'repair20') ? 0.2 : 0.3; }
 function repairOptions(run) {
   const opts = [];
-  if (!modFlag(run, 'noPatch')) opts.push({ key: 'patch', name: 'Patch', desc: `Heal ${Math.round(run.maxHp * (run.threat >= 5 ? 0.2 : 0.3))} Integrity.` });
+  if (!modFlag(run, 'noPatch')) opts.push({ key: 'patch', name: 'Patch', desc: `Heal ${Math.round(run.maxHp * repairPct(run))} Integrity.` });
   opts.push({ key: 'optimise', name: 'Optimise', desc: 'Upgrade a card.' });
   if (modFlag(run, 'compile')) opts.push({ key: 'compile', name: 'Compile', desc: 'Upgrade 2 random cards.' });
   return opts;
 }
 function doRepair(run, key) {
-  if (key === 'patch') { healRun(run, Math.round(run.maxHp * (run.threat >= 5 ? 0.2 : 0.3))); run.screen = 'map'; }
+  if (key === 'patch') { healRun(run, Math.round(run.maxHp * repairPct(run))); run.screen = 'map'; }
   if (key === 'compile') { upgradeRandom(run, 2); run.screen = 'map'; }
   if (key === 'optimise') return { pick: 'upgrade', n: 1 };
 }
@@ -346,27 +424,36 @@ function chooseEvent(run, i) {
   const ch = eventDef(run).choices[i];
   if (!ch || (ch.can && !ch.can(run))) return null;
   const res = ch.go(run) || null;
-  run.event.done = true; run.event.chosen = i;
+  if (run.event) { run.event.done = true; run.event.chosen = i; }
   return res;
 }
 
 // ---------- Run end ----------
 function dataEarned(run, win) {
-  return run.stats.floor + run.stats.elites * 10 + run.stats.bosses * 25 + (win ? 50 : 0) + run.threat * 5 * (win ? 1 : 0);
+  const camp = run.camp != null && win ? CAMPAIGNS[run.camp].reward : 0;
+  return run.stats.floor + run.stats.elites * 10 + run.stats.bosses * 25 + (win ? 50 : 0) + run.threat * 5 * (win ? 1 : 0) + camp;
 }
 function endRun(run, win) {
   const m = S.meta;
   const earned = dataEarned(run, win);
   const before = unlocked().length;
   m.data += earned; m.runs++;
+  const campsBefore = CAMPAIGNS.filter((c, i) => campUnlocked(i)).length;
   if (win) {
     m.wins++;
-    m.beaten[run.runner] = Math.max(m.beaten[run.runner], run.threat);
-    if (run.threat === m.threat[run.runner] && m.threat[run.runner] < 10) m.threat[run.runner]++;
+    if (run.camp != null) {
+      m.camps.done[run.camp] = true;
+      const w = m.camps.won[run.camp] = m.camps.won[run.camp] || [];
+      if (!w.includes(run.runner)) w.push(run.runner);
+    } else {
+      m.beaten[run.runner] = Math.max(m.beaten[run.runner], run.threat);
+      if (run.threat === m.threat[run.runner] && m.threat[run.runner] < 10) m.threat[run.runner]++;
+    }
   }
+  const newCamps = CAMPAIGNS.filter((c, i) => campUnlocked(i)).slice(campsBefore).map(c => 'Campaign: ' + c.name);
   m.bestFloor = Math.max(m.bestFloor, run.stats.floor);
   S.last = { win, runner: run.runner, threat: run.threat, floor: run.stats.floor, layer: run.layer, earned,
-    stats: run.stats, deck: run.deck.length, mods: run.mods.slice(), newUnlocks: unlocked().slice(before).map(u => u.name),
+    stats: run.stats, deck: run.deck.length, mods: run.mods.slice(), newUnlocks: [...unlocked().slice(before).map(u => u.name), ...newCamps], camp: run.camp != null ? run.camp : null,
     killedBy: run.killedBy || null };
   S.run = null;
   return S.last;

@@ -247,6 +247,141 @@ card('redline', { name: 'Redline', c: 'Y', type: 'ins', cost: 1, r: 'uncommon', 
 card('tracer', { name: 'Tracer', c: 'M', type: 'atk', cost: 1, r: 'common', pack: 3, tgt: true,
   text: (u, f) => `Deal ${f.d(v(u, 6, 8))} damage. Next turn draw 1 more.`, play: (g, u) => { g.hit(g.t, v(u, 6, 8)); g.c.next.draw += 1; } });
 
+// ---------- Neutral pool (v2) ----------
+card('overwrite', { name: 'Overwrite', c: 'M', type: 'atk', tgt: true,
+  text: (u, f) => `Deal ${f.d(v(u, 7, 9))} damage. If the target has Firewall, deal ${f.d(5)} more.`,
+  play: (g, u) => { const had = g.t && g.t.fw > 0; g.hit(g.t, v(u, 7, 9)); if (had) g.hit(g.t, 5); } });
+card('ping', { name: 'Ping', c: 'C', cost: 0, tgt: true,
+  text: u => `Apply ${v(u, 1, 2)} Exposed. Draw 1.`, play: (g, u) => { g.status(g.t, 'exposed', v(u, 1, 2)); g.draw(1); } });
+card('patchnote', { name: 'Patch Note', c: 'C',
+  text: (u, f) => `Gain ${f.b(v(u, 5, 7))} Firewall now and ${f.b(v(u, 5, 7))} at the start of your next turn.`,
+  play: (g, u) => { g.block(v(u, 5, 7)); g.c.next.fw = (g.c.next.fw || 0) + v(u, 5, 7); } });
+card('shrapnel', { name: 'Shrapnel', c: 'M', type: 'atk',
+  text: (u, f) => `Deal ${f.d(v(u, 3, 4), true)} damage to ALL enemies twice.`, play: (g, u) => g.hit('all', v(u, 3, 4), 2) });
+card('sparklance', { name: 'Spark Lance', c: 'Y', type: 'atk', tgt: true,
+  text: (u, f) => `+1 Heat. Deal ${f.d(v(u, 6, 8))} damage.\nLink: deal ${f.d(5)} more.`,
+  play: (g, u) => { g.heat(1); g.hit(g.t, v(u, 6, 8)); if (g.linked) g.hit(g.t, 5); } });
+card('honeypot', { name: 'Honeypot', c: 'C', tgt: true,
+  text: u => `Apply ${v(u, 2, 3)} Exposed and ${v(u, 1, 2)} Glitched.`,
+  play: (g, u) => { g.status(g.t, 'exposed', v(u, 2, 3)); g.status(g.t, 'glitched', v(u, 1, 2)); } });
+card('bruteforce', { name: 'Brute Force', c: 'M', type: 'atk', cost: 2, r: 'uncommon', tgt: true,
+  text: (u, f) => `Deal ${f.d(v(u, 5, 6))} damage 4 times.`, play: (g, u) => g.hit(g.t, v(u, 5, 6), 4) });
+card('packetstorm', { name: 'Packet Storm', c: 'M', type: 'atk', r: 'uncommon',
+  text: (u, f) => `Deal ${f.d(2, true)} damage to random enemies ${v(u, 5, 7)} times.\nLink: 3 more times.`,
+  play: (g, u) => g.hit('rand', 2, v(u, 5, 7) + (g.linked ? 3 : 0)) });
+card('throttle', { name: 'Throttle', c: 'C', r: 'uncommon', tgt: true,
+  text: u => `Apply ${v(u, 3, 4)} Glitched.\nLink: apply it to ALL enemies instead.`,
+  play: (g, u) => g.status(g.linked ? 'all' : g.t, 'glitched', v(u, 3, 4)) });
+card('siphon', { name: 'Siphon', c: 'M', type: 'atk', cost: 2, r: 'uncommon', tgt: true,
+  text: (u, f) => `Deal ${f.d(v(u, 10, 13))} damage.\nLink: heal ${v(u, 4, 5)} Integrity.`,
+  play: (g, u) => { g.hit(g.t, v(u, 10, 13)); if (g.linked) g.heal(v(u, 4, 5)); } });
+card('predict', { name: 'Predict', c: 'C', r: 'uncommon',
+  text: (u, f) => `Gain Firewall equal to half the attack damage enemies intend this turn, plus ${v(u, 4, 6)} (${f.b(Math.floor(f.incoming / 2) + v(u, 4, 6))}).`,
+  play: (g, u) => g.block(Math.floor(incomingAtk(g.run) / 2) + v(u, 4, 6)) });
+card('zeroclick', { name: 'Zero Click', c: 'M', type: 'atk', r: 'rare', tgt: true,
+  text: (u, f) => `Deal ${f.d(v(u, 10, 14))} damage. If it kills, gain 2 Cycles and draw 2.`,
+  play: (g, u) => { const t = g.t; g.hit(t, v(u, 10, 14)); if (t && !t.alive && !g.c.over) { g.cycles(2); g.draw(2); } } });
+card('singularity', { name: 'Singularity', c: 'P', type: 'atk', cost: 3, costUp: 2, r: 'rare',
+  text: (u, f) => `Prism. Deal ${f.d(7, true)} damage to ALL enemies 3 times.`, play: g => g.hit('all', 7, 3) });
+card('idleprocess', { name: 'Idle Process', c: 'C', type: 'ins', r: 'rare',
+  text: u => `Install: at the end of your turn, gain ${v(u, 3, 4)} Firewall for each card left in your hand.`,
+  hooks: { turnEnd: (g, p) => g.block(v(p.u, 3, 4) * g.c.hand.length) } });
+card('overmind', { name: 'Overmind', c: 'Y', type: 'ins', cost: 2, costUp: 1, r: 'rare',
+  text: () => `Install: whenever you Overclock, draw 2.`, hooks: { overclock: g => g.draw(2) } });
+
+// ---------- Aegis (pack 5): Firewall that lasts, Spikes, hitting with your shields ----------
+card('shieldbash', { name: 'Shield Bash', c: 'C', type: 'atk', r: 'starter', tag: 'aegis', tgt: true,
+  text: (u, f) => `Deal ${v(u, 4, 7)} damage plus half your Firewall (${f.d(v(u, 4, 7) + Math.floor(f.fw / 2))}).`,
+  play: (g, u) => g.hit(g.t, v(u, 4, 7) + Math.floor(g.c.fw / 2)) });
+card('barricade', { name: 'Barricade', c: 'C', r: 'starter', tag: 'aegis',
+  text: (u, f) => `Gain ${f.b(v(u, 7, 10))} Firewall.\nLink: gain ${f.b(3)} more.`,
+  play: (g, u) => { g.block(v(u, 7, 10)); if (g.linked) g.block(3); } });
+card('ram', { name: 'Ram', c: 'C', type: 'atk', cost: 2, costUp: 1, pack: 5, tag: 'aegis', tgt: true,
+  text: (u, f) => `Deal damage equal to your Firewall (${f.d(f.fw)}).`, play: g => g.hit(g.t, g.c.fw) });
+card('thornweave', { name: 'Thornweave', c: 'C', pack: 5, tag: 'aegis',
+  text: (u, f) => `Gain ${f.b(v(u, 5, 7))} Firewall. Until your next turn, attackers take ${v(u, 3, 4)} damage per hit.`,
+  play: (g, u) => { g.block(v(u, 5, 7)); g.status('self', 'spikes', v(u, 3, 4)); } });
+card('fortify', { name: 'Fortify', c: 'C', cost: 1, costUp: 0, pack: 5, tag: 'aegis', purge: true,
+  text: (u, f) => `Double your Firewall (+${f.b(Math.min(20, f.fw))}, max +20). Purge.`,
+  play: g => g.block(Math.min(20, g.c.fw)) });
+card('rampart', { name: 'Rampart', c: 'C', type: 'ins', cost: 2, r: 'uncommon', pack: 5, tag: 'aegis',
+  text: (u, f) => `Install: at the end of your turn, gain ${f.b(v(u, 4, 6))} Firewall.`,
+  hooks: { turnEnd: (g, p) => g.block(v(p.u, 4, 6)) } });
+card('riposte', { name: 'Riposte', c: 'M', type: 'atk', r: 'uncommon', pack: 5, tag: 'aegis', tgt: true,
+  text: (u, f) => `Deal ${f.d(v(u, 6, 8))} damage. If you have 10+ Firewall, deal it twice.`,
+  play: (g, u) => g.hit(g.t, v(u, 6, 8), g.c.fw >= 10 ? 2 : 1) });
+card('hardlight', { name: 'Hardlight', c: 'C', type: 'ins', r: 'uncommon', pack: 5, tag: 'aegis',
+  text: u => `Install: whenever you gain Firewall, deal ${v(u, 2, 3)} damage to a random enemy.`,
+  hooks: { blockGain: (g, p) => g.hit('rand', v(p.u, 2, 3), 1, true) } });
+card('citadel', { name: 'Citadel', c: 'C', cost: 3, costUp: 2, r: 'rare', pack: 5, tag: 'aegis', purge: true,
+  text: (u, f) => `Gain ${f.b(30)} Firewall. Purge.`, play: g => g.block(30) });
+card('shieldburst', { name: 'Shield Burst', c: 'C', type: 'atk', cost: 2, r: 'rare', pack: 5, tag: 'aegis',
+  text: (u, f) => `Lose all your Firewall. Deal ${v(u, '1.5', '2')}× that much damage to ALL enemies (${f.d(Math.floor(f.fw * v(u, 1.5, 2)), true)}).`,
+  play: (g, u) => { const n = g.c.fw; g.c.fw = 0; if (n) g.hit('all', Math.floor(n * v(u, 1.5, 2))); } });
+
+// ---------- Cipher (pack 6): Prism, forced Links, long chains ----------
+card('splice', { name: 'Splice', c: 'P', cost: 0, r: 'starter', tag: 'cipher',
+  text: (u, f) => `Prism. Gain ${f.b(v(u, 2, 4))} Firewall. Draw 1.`,
+  play: (g, u) => { g.block(v(u, 2, 4)); g.draw(1); } });
+card('echo', { name: 'Echo', c: 'M', type: 'atk', r: 'starter', tag: 'cipher', tgt: true,
+  text: (u, f) => `Deal ${f.d(v(u, 5, 7))} damage.\nLink: deal it again.`,
+  play: (g, u) => g.hit(g.t, v(u, 5, 7), g.linked ? 2 : 1) });
+card('relay', { name: 'Relay', c: 'C', cost: 0, pack: 6, tag: 'cipher',
+  text: (u, f) => `Gain ${f.b(v(u, 3, 5))} Firewall.\nLink: gain 1 Cycle.`,
+  play: (g, u) => { g.block(v(u, 3, 5)); if (g.linked) g.cycles(1); } });
+card('combobreaker', { name: 'Combo Breaker', c: 'M', type: 'atk', pack: 6, tag: 'cipher', tgt: true,
+  text: (u, f) => `Deal ${v(u, 4, 6)} damage, plus ${v(u, 3, 4)} per Link this turn (${f.d(v(u, 4, 6) + v(u, 3, 4) * f.links)}).`,
+  play: (g, u) => g.hit(g.t, v(u, 4, 6) + v(u, 3, 4) * g.c.linksTurn) });
+card('spectrum', { name: 'Spectrum', c: 'P', type: 'atk', pack: 6, tag: 'cipher', tgt: true,
+  text: (u, f) => `Prism. Deal ${f.d(v(u, 5, 7))} damage.\nLink: draw 1.`,
+  play: (g, u) => { g.hit(g.t, v(u, 5, 7)); if (g.linked) g.draw(1); } });
+card('handshake', { name: 'Handshake', c: 'Y', cost: 0, pack: 6, tag: 'cipher',
+  text: u => `${v(u, '+1 Heat. ', '')}Your next card this turn Links. Draw 1.`,
+  play: (g, u) => { if (!u) g.heat(1); g.c.forceLink = Math.max(g.c.forceLink || 0, 1); g.draw(1); } });
+card('polyglot', { name: 'Polyglot', c: 'P', costUp: 0, r: 'uncommon', pack: 6, tag: 'cipher',
+  text: () => `Prism. Your next 2 cards this turn Link.`, play: g => { g.c.forceLink = Math.max(g.c.forceLink || 0, 2); } });
+card('lattice', { name: 'Lattice', c: 'P', type: 'ins', r: 'uncommon', pack: 6, tag: 'cipher',
+  text: u => `Install: your first Link each turn gives 1 Cycle${v(u, '', ' and draws 1')}.`,
+  hooks: { link: (g, p) => { if (g.c.linksTurn === 1) { g.cycles(1); if (p.u) g.draw(1); } } } });
+card('cipherstorm', { name: 'Cipher Storm', c: 'M', type: 'atk', cost: 2, r: 'rare', pack: 6, tag: 'cipher',
+  text: (u, f) => `Deal ${f.d(v(u, 3, 4), true)} damage to ALL enemies once for each other card played this turn, max 8 (${Math.min(8, f.played)}).`,
+  play: (g, u) => { const n = Math.min(8, g.c.playedTurn - 1); if (n > 0) g.hit('all', v(u, 3, 4), n); } });
+card('perfectchain', { name: 'Perfect Chain', c: 'P', type: 'ins', cost: 3, costUp: 2, r: 'rare', pack: 6, tag: 'cipher',
+  text: () => `Install: every card you play Links (except White junk).`, flags: { allLink: true } });
+card('infiniteloop', { name: 'Infinite Loop', c: 'C', cost: 0, r: 'rare', pack: 6, tag: 'cipher', purge: true,
+  text: (u, f) => `Gain 1 Cycle for every ${v(u, '2 Links', 'Link')} this turn, max 4 (${Math.min(4, Math.floor(f.links / v(u, 2, 1)))}). Purge.`,
+  play: (g, u) => { const n = Math.min(4, Math.floor(g.c.linksTurn / v(u, 2, 1))); if (n) g.cycles(n); } });
+
+// ---------- Daemon (pack 7): Drones that fire at the end of your turn ----------
+card('deploy', { name: 'Deploy', c: 'Y', r: 'starter', tag: 'daemon',
+  text: u => `Gain ${v(u, 1, 2)} Drone${u ? 's' : ''}.\nLink: gain 1 more.`,
+  play: (g, u) => g.status('self', 'drones', v(u, 1, 2) + (g.linked ? 1 : 0)) });
+card('swarmstrike', { name: 'Swarm Strike', c: 'M', type: 'atk', r: 'starter', tag: 'daemon', tgt: true,
+  text: (u, f) => `Deal ${v(u, 4, 6)} damage, plus 2 per Drone (${f.d(v(u, 4, 6) + 2 * f.drones)}).`,
+  play: (g, u) => g.hit(g.t, v(u, 4, 6) + 2 * (g.c.st.drones || 0)) });
+card('fabricate', { name: 'Fabricate', c: 'Y', cost: 2, costUp: 1, pack: 7, tag: 'daemon',
+  text: () => `Gain 2 Drones.`, play: g => g.status('self', 'drones', 2) });
+card('escort', { name: 'Escort', c: 'C', pack: 7, tag: 'daemon',
+  text: (u, f) => `Gain ${v(u, 4, 6)} Firewall, plus ${v(u, 2, 3)} per Drone (${f.b(v(u, 4, 6) + v(u, 2, 3) * f.drones)}).`,
+  play: (g, u) => g.block(v(u, 4, 6) + v(u, 2, 3) * (g.c.st.drones || 0)) });
+card('detonate', { name: 'Detonate', c: 'M', type: 'atk', pack: 7, tag: 'daemon', tgt: true, why: 'Needs a Drone',
+  text: (u, f) => `Lose 1 Drone. Deal ${f.d(v(u, 14, 19))} damage. Needs a Drone.`,
+  canPlay: g => (g.c.st.drones || 0) > 0, play: (g, u) => { g.c.st.drones--; g.hit(g.t, v(u, 14, 19)); } });
+card('hivemind', { name: 'Hive Mind', c: 'Y', type: 'ins', cost: 2, costUp: 1, r: 'uncommon', pack: 7, tag: 'daemon',
+  text: () => `Install: your Drones deal 2 more damage.`, flags: { droneDmg: 2 } });
+card('strafe', { name: 'Strafe', c: 'M', type: 'atk', costUp: 0, r: 'uncommon', pack: 7, tag: 'daemon',
+  text: (u, f) => `Your Drones fire now (${f.drones}).\nLink: they fire twice.`,
+  play: g => { fireDrones(g); if (g.linked) fireDrones(g); } });
+card('assembly', { name: 'Assembly Line', c: 'Y', type: 'ins', costUp: 0, r: 'uncommon', pack: 7, tag: 'daemon',
+  text: () => `Install: at the start of your turn, gain 1 Drone.`, hooks: { turnStart: g => g.status('self', 'drones', 1) } });
+card('kamikaze', { name: 'Kamikaze', c: 'M', type: 'atk', cost: 2, r: 'uncommon', pack: 7, tag: 'daemon',
+  text: (u, f) => `Lose all your Drones. Deal ${f.d(v(u, 7, 10), true)} damage to ALL enemies per Drone lost (${f.drones}).`,
+  play: (g, u) => { const n = g.c.st.drones || 0; g.c.st.drones = 0; if (n) g.hit('all', v(u, 7, 10), n); } });
+card('mothership', { name: 'Mothership', c: 'Y', type: 'ins', cost: 3, costUp: 2, r: 'rare', pack: 7, tag: 'daemon',
+  text: () => `Install: your Drones fire twice at the end of your turn.`, flags: { droneFire: 1 } });
+card('nanoforge', { name: 'Nanoforge', c: 'Y', costUp: 0, r: 'rare', pack: 7, tag: 'daemon', purge: true,
+  text: (u, f) => `Double your Drones (max 10). Purge.`, play: g => g.status('self', 'drones', g.c.st.drones || 0) });
+
 // ---------- Junk ----------
 card('burnout', { name: 'Burnout', c: 'W', type: 'junk', r: 'junk', cost: -1,
   text: () => `Unplayable. If this is in your hand at the end of your turn, lose 2 Integrity.` });
@@ -258,6 +393,17 @@ card('glitch', { name: 'Glitch', c: 'W', type: 'junk', r: 'junk', cost: -1, purg
 const STARTERS = {
   volt: ['strike', 'strike', 'strike', 'strike', 'guard', 'guard', 'guard', 'guard', 'overvolt', 'arcjump'],
   hex: ['strike', 'strike', 'strike', 'strike', 'guard', 'guard', 'guard', 'guard', 'seedrot', 'mirrorshell'],
+  aegis: ['strike', 'strike', 'strike', 'guard', 'guard', 'guard', 'guard', 'shieldbash', 'shieldbash', 'barricade'],
+  cipher: ['strike', 'strike', 'strike', 'strike', 'guard', 'guard', 'guard', 'splice', 'splice', 'echo'],
+  daemon: ['strike', 'strike', 'strike', 'strike', 'guard', 'guard', 'guard', 'guard', 'deploy', 'swarmstrike'],
+};
+// A campaign deck starts from these core cards; the rest is bought from the build budget.
+const CORE_DECK = {
+  volt: ['strike', 'strike', 'guard', 'guard', 'overvolt', 'arcjump'],
+  hex: ['strike', 'strike', 'guard', 'guard', 'seedrot', 'mirrorshell'],
+  aegis: ['strike', 'strike', 'guard', 'guard', 'shieldbash', 'barricade'],
+  cipher: ['strike', 'strike', 'guard', 'guard', 'splice', 'echo'],
+  daemon: ['strike', 'strike', 'guard', 'guard', 'deploy', 'swarmstrike'],
 };
 const COLOR_NAME = { M: 'Magenta', C: 'Cyan', Y: 'Yellow', P: 'Prism', W: 'White' };
 const TYPE_NAME = { atk: 'Attack', skill: 'Skill', ins: 'Install', junk: 'Junk' };

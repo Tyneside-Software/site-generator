@@ -10,6 +10,8 @@
 //   ['heat', n]          add Heat to the player   ['strip']   remove the player's Firewall
 //   ['scramble']         recolour the player's hand and draw pile
 //   ['grow', n]          permanent +n Boost (The Static)
+//   ['drain', n]         the player gets n fewer Cycles next turn   ['cleanse']  remove its own Corrode, Exposed, Glitched
+//   ['spikes', n]        permanent self Spikes                      ['emp', n]   destroy n of the player's Drones
 // ai(e, g) returns a move key. Helpers: g.rng.chance(p), g.rng.pick(arr), e.hist (previous move keys), e.turns.
 const ENEMIES = {};
 function enemy(key, def) { ENEMIES[key] = Object.assign({ key }, def); }
@@ -161,3 +163,129 @@ const ENCOUNTERS = [
   },
 ];
 const LAYER_NAMES = ['Gridlands', 'Undercity Net', 'Core'];
+
+// ---------- v2: more enemies for Layers 1–3 ----------
+enemy('scrubber', { name: 'Scrubber', hp: [22, 26], glyph: '⌫', color: '#7fffd4',
+  moves: { scrub: { acts: [['cleanse'], ['fw', 6], ['atk', 5]] }, swipe: { acts: [['atk', 9]] } },
+  ai: (e, g) => ((e.st.corrode > 2 || e.st.exposed) && !last(e, 'scrub') ? 'scrub' : g.rng.chance(0.35) && !last(e, 'scrub') ? 'scrub' : 'swipe') });
+enemy('throttler', { name: 'Throttler', hp: [20, 24], glyph: '⌛', color: '#ff9f40',
+  moves: { choke: { acts: [['atk', 5], ['drain', 1]] }, jab: { acts: [['atk', 8]] } },
+  ai: e => cycle(e, ['choke', 'jab', 'jab']) });
+enemy('sapper', { name: 'Sapper', hp: [70, 74], glyph: '✇', color: '#ff7a3d', elite: true,
+  moves: { plant: { acts: [['junk', 'burnout', 1, 'discard'], ['fw', 8]] }, blast: { acts: [['atk', 8, 2]] }, fuse: { acts: [['heat', 3], ['atk', 7]] } },
+  ai: e => cycle(e, ['blast', 'plant', 'fuse']) });
+enemy('gatekeeper', { name: 'The Gatekeeper', hp: [125, 125], glyph: '⛩', color: '#00e5ff', boss: true,
+  moves: {
+    barrage: { acts: [['atk', 4, 3]] }, lockout: { acts: [['fw', 14], ['spikes', 1]] },
+    crush: { acts: [['atk', 17]] }, throttle: { acts: [['atk', 7], ['drain', 1]] },
+  },
+  ai: e => cycle(e, ['barrage', 'lockout', 'crush', 'throttle', 'barrage', 'crush']) });
+
+enemy('pyre', { name: 'Pyreling', hp: [30, 34], glyph: '♠', color: '#ff7a3d',
+  moves: { ignite: { acts: [['heat', 2], ['atk', 7]] }, flare: { acts: [['atk', 4, 2]] } },
+  ai: (e, g) => (last(e, 'ignite') ? 'flare' : g.rng.chance(0.55) ? 'ignite' : 'flare') });
+enemy('bouncer', { name: 'Bouncer', hp: [48, 52], glyph: '▩', color: '#c0c0ff', spikes: 2,
+  moves: { shove: { acts: [['atk', 10]] }, brace: { acts: [['fw', 10], ['atk', 4]] } },
+  ai: e => cycle(e, ['shove', 'brace']) });
+enemy('tollgate', { name: 'Tollgate', hp: [100, 106], glyph: '⊓', color: '#ffe600', elite: true,
+  moves: { toll: { acts: [['steal', 20], ['fw', 14]] }, gate: { acts: [['atk', 14], ['drain', 1]] }, fine: { acts: [['atk', 5, 3]] } },
+  ai: e => cycle(e, ['toll', 'fine', 'gate']) });
+enemy('broker', { name: 'The Broker', hp: [230, 230], glyph: '¤', color: '#ffe600', boss: true,
+  moves: {
+    audit: { acts: [['steal', 25], ['atk', 10]] }, hire: { acts: [['summon', 'nanite', 2], ['fw', 12]] },
+    margin: { acts: [['fwAll', 12], ['boostAll', 1]] }, liquidate: { acts: [['atk', 7, 3]] },
+  },
+  ai: e => cycle(e, ['audit', 'hire', 'liquidate', 'margin', 'audit', 'liquidate']) });
+
+enemy('reaper', { name: 'Reaper', hp: [58, 64], glyph: '☽', color: '#b06bff',
+  moves: { reap: { acts: [['atk', 15]] }, harvest: { acts: [['atk', 7], ['drain', 1]] } },
+  ai: e => cycle(e, ['harvest', 'reap', 'reap']) });
+enemy('echo', { name: 'Echo', hp: [40, 44], glyph: '◍', color: '#9f8fff',
+  moves: { mimic: { acts: [['atk', 6, 2], ['debuff', 'exposed', 1]] }, phase: { acts: [['fw', 14], ['cleanse']] } },
+  ai: (e, g) => (last(e, 'mimic', 2) ? 'phase' : g.rng.chance(0.7) ? 'mimic' : 'phase') });
+enemy('seraph', { name: 'Seraph', hp: [150, 156], glyph: '✠', color: '#ffffff', elite: true,
+  moves: { halo: { acts: [['fwAll', 16], ['cleanse']] }, judge: { acts: [['atk', 12, 2]] }, blind: { acts: [['debuff', 'glitched', 2], ['debuff', 'exposed', 2], ['atk', 8]] } },
+  ai: e => cycle(e, ['blind', 'judge', 'halo']) });
+enemy('watcher', { name: 'Watcher', hp: [20, 22], glyph: '◉', color: '#ff3366',
+  moves: { stare: { acts: [['atk', 7]] }, blink: { acts: [['debuff', 'glitched', 1], ['atk', 4]] } },
+  ai: (e, g) => (g.rng.chance(0.6) ? 'stare' : 'blink') });
+enemy('overseer', { name: 'The Overseer', hp: [280, 280], glyph: '⊙', color: '#ff3366', boss: true,
+  moves: {
+    deploy: { acts: [['summon', 'watcher', 2], ['fw', 18]] }, gaze: { acts: [['debuff', 'exposed', 2], ['atk', 12]] },
+    pulse: { acts: [['atk', 7, 3]] }, purge: { acts: [['strip'], ['atk', 20]] }, override: { acts: [['scramble'], ['fw', 25]] },
+  },
+  ai: e => {
+    if (e.hp <= e.maxHp / 2 && !e.mem.override) { e.mem.override = true; return 'override'; }
+    return cycle(e, ['deploy', 'gaze', 'pulse', 'purge', 'gaze', 'pulse']);
+  } });
+
+// ---------- Layer 4: Deep Vault (campaigns) ----------
+enemy('vaultguard', { name: 'Vault Guard', hp: [88, 94], glyph: '⛫', color: '#00e5ff',
+  moves: { lock: { acts: [['fw', 16], ['atk', 11]] }, bash: { acts: [['atk', 20]] }, emp: { acts: [['emp', 2], ['atk', 13]] } },
+  ai: e => cycle(e, ['lock', 'bash', 'emp', 'bash']) });
+enemy('phantom', { name: 'Phantom', hp: [56, 60], glyph: '◬', color: '#9f8fff',
+  moves: { haunt: { acts: [['atk', 7, 3]] }, vanish: { acts: [['fw', 18], ['cleanse']] }, chill: { acts: [['atk', 11], ['drain', 1]] } },
+  ai: (e, g) => (last(e, 'haunt') ? g.rng.pick(['vanish', 'chill']) : g.rng.chance(0.55) ? 'haunt' : 'chill') });
+enemy('tracker', { name: 'Tracker', hp: [62, 66], glyph: '⊕', color: '#ff3366',
+  moves: { mark: { acts: [['debuff', 'exposed', 2], ['atk', 8]] }, kill: { acts: [['atk', 21]] } },
+  ai: e => cycle(e, ['mark', 'kill']) });
+enemy('nullbyte', { name: 'Null Byte', hp: [30, 34], glyph: '¬', color: '#e0e0ff',
+  moves: { nibble: { acts: [['atk', 9]] }, corrupt: { acts: [['junk', 'glitch', 1, 'draw'], ['atk', 6]] } },
+  ai: (e, g) => (last(e, 'corrupt') ? 'nibble' : g.rng.chance(0.4) ? 'corrupt' : 'nibble') });
+enemy('crusher', { name: 'Crusher', hp: [100, 108], glyph: '▼', color: '#ff7a3d',
+  moves: { charge: { acts: [['boost', 3], ['fw', 12]] }, crush: { acts: [['atk', 26]] } },
+  ai: e => cycle(e, ['charge', 'crush', 'crush']) });
+enemy('siren', { name: 'Siren', hp: [58, 62], glyph: '♫', color: '#ff00ff',
+  moves: { song: { acts: [['boostAll', 2], ['debuff', 'glitched', 1]] }, wail: { acts: [['atk', 15]] } },
+  ai: e => cycle(e, ['song', 'wail', 'wail']) });
+enemy('archon', { name: 'Archon', hp: [175, 185], glyph: '⚖', color: '#ffe600', elite: true,
+  moves: { sentence: { acts: [['atk', 10, 2], ['drain', 1]] }, decree: { acts: [['fw', 20], ['boost', 2], ['cleanse']] }, judgement: { acts: [['atk', 30]] } },
+  ai: e => cycle(e, ['sentence', 'decree', 'judgement']) });
+enemy('twindaemon', { name: 'Twin Daemon', hp: [92, 98], glyph: '♅', color: '#ff00ff', elite: true,
+  moves: { burn: { acts: [['atk', 8, 2]] }, guard: { acts: [['fwAll', 14]] }, hex: { acts: [['debuff', 'corrode', 5], ['atk', 6]] } },
+  ai: e => cycle(e, e.slot % 2 ? ['guard', 'hex', 'burn'] : ['burn', 'guard', 'hex']) });
+enemy('blackwall', { name: 'Blackwall', hp: [150, 160], glyph: '█', color: '#c0c0ff', elite: true, spikes: 3,
+  moves: { wall: { acts: [['fw', 30]] }, ram: { acts: [['strip'], ['atk', 16]] }, pulse: { acts: [['atk', 6, 3]] } },
+  ai: e => cycle(e, ['wall', 'ram', 'pulse']) });
+enemy('broodling', { name: 'Broodling', hp: [16, 18], glyph: '∗', color: '#7bd35a',
+  moves: { nip: { acts: [['atk', 6]] }, latch: { acts: [['atk', 3], ['debuff', 'exposed', 1]] } },
+  ai: (e, g) => (g.rng.chance(0.65) ? 'nip' : 'latch') });
+enemy('zero', { name: 'Zero', hp: [480, 480], glyph: '⓪', color: '#ffffff', boss: true,
+  moves: {
+    null: { acts: [['atk', 9, 3]] }, fork: { acts: [['summon', 'nullbyte', 2], ['fw', 20]] },
+    erase: { acts: [['strip'], ['atk', 20]] }, drain: { acts: [['drain', 1], ['emp', 3], ['atk', 14]] },
+    end: { acts: [['atk', 40]] }, rewrite: { acts: [['scramble'], ['cleanse'], ['fw', 30]] },
+  },
+  ai: e => {
+    if (e.hp <= e.maxHp / 2 && !e.mem.rewrite) { e.mem.rewrite = true; return 'rewrite'; }
+    return cycle(e, ['null', 'fork', 'erase', 'drain', 'null', 'end']);
+  } });
+enemy('mother', { name: 'Mother Hive', hp: [430, 430], glyph: '⬣', color: '#7bd35a', boss: true,
+  moves: {
+    brood: { acts: [['summon', 'broodling', 4], ['fw', 14]] }, swarm: { acts: [['boostAll', 1], ['atk', 12]] },
+    spit: { acts: [['debuff', 'corrode', 6], ['atk', 10]] }, crush: { acts: [['atk', 34]] },
+  },
+  ai: e => cycle(e, ['brood', 'swarm', 'spit', 'brood', 'crush']) });
+
+// v2 additions to the encounter tables.
+ENCOUNTERS[0].easy.push(['throttler']);
+ENCOUNTERS[0].hard.push(['scrubber', 'mite'], ['throttler', 'crawler'], ['scrubber', 'glitchling']);
+ENCOUNTERS[0].elite.push(['sapper']);
+ENCOUNTERS[0].boss.push(['gatekeeper']);
+ENCOUNTERS[1].easy.push(['pyre', 'nanite']);
+ENCOUNTERS[1].hard.push(['bouncer'], ['pyre', 'hunter'], ['bouncer', 'nanite']);
+ENCOUNTERS[1].elite.push(['tollgate']);
+ENCOUNTERS[1].boss.push(['broker']);
+ENCOUNTERS[2].easy.push(['echo', 'wisp']);
+ENCOUNTERS[2].hard.push(['reaper'], ['reaper', 'wisp'], ['echo', 'herald']);
+ENCOUNTERS[2].elite.push(['seraph']);
+ENCOUNTERS[2].boss.push(['overseer']);
+ENCOUNTERS.push({ // Layer 4: Deep Vault (campaigns only)
+  easy: [['vaultguard'], ['phantom', 'nullbyte'], ['tracker'], ['nullbyte', 'nullbyte', 'nullbyte']],
+  hard: [['crusher'], ['siren', 'tracker'], ['vaultguard', 'nullbyte'], ['phantom', 'siren'], ['crusher', 'nullbyte'], ['tracker', 'phantom'], ['siren', 'vaultguard']],
+  elite: [['archon'], ['twindaemon', 'twindaemon'], ['blackwall']],
+  boss: [['zero'], ['mother']],
+});
+LAYER_NAMES.push('Deep Vault');
+// What a boss fight is called on the map.
+function bossLabel(keys) { return keys.some(k => ENEMIES[k].head) ? 'The Hydra Proxy' : keys.map(k => ENEMIES[k].name).join(', '); }
