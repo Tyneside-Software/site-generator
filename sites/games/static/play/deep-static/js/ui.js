@@ -429,6 +429,8 @@ const UI = {
   // ---------- Campaign deck building ----------
   renderDraft() {
     const run = S.run, d = run.draft, cp = CAMPAIGNS[run.camp];
+    const og = $('.draftgrid'), ol = $('.dlist');
+    const keep = og && UI._draftFilter === d.filter ? { grid: og.scrollTop, list: ol ? ol.scrollTop : 0, win: window.scrollY } : null;
     const budget = draftBudget(run), spent = draftSpent(run), deck = draftDeck(run);
     const filters = [['all', 'All'], ['mine', RUNNERS[run.runner].name], ['M', 'Magenta'], ['C', 'Cyan'], ['Y', 'Yellow'], ['P', 'Prism']];
     const pool = draftPool(run).filter(c => d.filter === 'all' || (d.filter === 'mine' ? c.tag === run.runner : c.c === d.filter));
@@ -457,6 +459,9 @@ const UI = {
         <div class="dlist">${core}${basics}${picks || '<div class="small dim" style="margin:8px 0">Pick cards on the left. Click a pick here to take it back.</div>'}</div>
         <div class="btnrow" style="justify-content:flex-end;margin-top:12px"><button class="primary" data-act="draftdone" ${deck.length < DRAFT_MIN ? 'disabled' : ''}>Jack in</button></div>
       </div></div>`;
+    // Re-rendering replaces the grid, so put the scroll back where it was (unless the filter changed).
+    if (keep) { const g = $('.draftgrid'), l = $('.dlist'); if (g) g.scrollTop = keep.grid; if (l) l.scrollTop = keep.list; window.scrollTo(0, keep.win); }
+    UI._draftFilter = d.filter;
   },
 
   // ---------- Repair ----------
